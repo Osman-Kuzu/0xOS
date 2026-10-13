@@ -1,0 +1,7 @@
+﻿[Desktop Entry]
+Type=Application
+Name=0x Bul
+Comment=Everything gibi aninda arama (FSearch)
+Exec=/usr/local/bin/0xfind-wofi
+Icon=/usr/share/0xOS/logo.png
+Categories=Utility;

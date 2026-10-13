@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# 0xlive v4 - GNOME (gdm) masaustu baslatici
+if systemctl is-active --quiet gdm 2>/dev/null; then
+  echo "Masaustu zaten acik (gdm calisiyor)."
+  exit 0
+fi
+echo "gdm baslatiliyor (GNOME)..."
+systemctl start gdm

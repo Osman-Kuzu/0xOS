@@ -1,0 +1,8 @@
+NAME="0xOS"
+PRETTY_NAME="0xOS 16"
+ID=arch
+ID_LIKE=arch
+BUILD_ID="2026.10"
+ANSI_COLOR="0;31"
+HOME_URL="https://0xos.local/"
+LOGO=0xos

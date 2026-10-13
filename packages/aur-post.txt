@@ -1,0 +1,12 @@
+# AUR - ISO'ya gomulmez, kurulum sonrasi 0xpm ile kurulur
+metasploit
+burpsuite
+zaproxy
+torbrowser-launcher
+gromit-mpx
+librewolf-bin
+brave-bin
+visual-studio-code-bin
+zoom
+lorien-bin
+base-devel

@@ -1,0 +1,14 @@
+firefox
+thunderbird
+libreoffice-still
+vlc
+cups
+system-config-printer
+gimp
+audacity
+gnome-mahjongg
+gnome-mines
+gnome-software
+hunspell
+hunspell-tr
+hyphen-tr

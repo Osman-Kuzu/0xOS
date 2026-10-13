@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Bu Bilgisayar
+Name[en]=Computer
+Comment=Dosyalar ve suruculer
+Exec=nautilus computer:///
+Icon=drive-harddisk
+Terminal=false
+Type=Application
+Categories=System;FileManager;
+StartupNotify=true

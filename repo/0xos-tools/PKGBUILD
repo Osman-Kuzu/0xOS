@@ -1,0 +1,25 @@
+# 0xOS deposu: 0x-* araclari + uygulama katalogu
+pkgname=0xos-tools
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS yardimci araclari ve uygulama katalogu"
+arch=('any')
+license=('CC0')
+depends=('bash' 'python')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  S="${REPO_SRC:-/media/sf_0xOS}"
+  for t in 0xlive 0xopsec 0x-autotune 0x-device-choose 0xfind 0xfind-wofi \
+           0x-install 0x-setup 0x-setup-gtk 0x-settings 0x-settings-hub \
+           0x-apps 0xboard 0xctl 0xdesktop 0xeba 0xeokul 0x-firstboot 0x-karart; do
+    install -Dm755 "$A/usr/local/bin/$t" "$pkgdir/usr/local/bin/$t"
+  done
+  install -Dm644 "$S/apps/catalog.json" "$pkgdir/etc/0xOS/catalog.json"
+  install -Dm644 "$A/usr/share/applications/0x-magaza.desktop" \
+    "$pkgdir/usr/share/applications/0x-magaza.desktop"
+  install -Dm644 "$A/usr/lib/systemd/system/0xos-firstboot.service" \
+    "$pkgdir/usr/lib/systemd/system/0xos-firstboot.service"
+}

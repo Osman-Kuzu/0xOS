@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+# 0x-setup-gtk v2 - dokunmatik ilk kurulum + uygulama magazasi
+# Logo: /usr/share/0xOS/logo.png  Katalog: /etc/0xOS/catalog.json
+import json, os, subprocess, pathlib
+import gi
+try:
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, GdkPixbuf, GLib
+    HAS_GTK = True
+except Exception:
+    HAS_GTK = False
+
+CATALOG_PATHS = ["/etc/0xOS/catalog.json", "./0xOS/apps/catalog.json", "./apps/catalog.json", "apps/catalog.json"]
+LOGO_PATHS = ["/usr/share/0xOS/logo.png", "./0xOS/assets/logo.png", "./0xOS/airootfs/usr/share/0xOS/logo.png"]
+PENDING = "/etc/0xOS/pending-apps"
+
+def find_first(paths):
+    for p in paths:
+        if os.path.exists(p): return p
+    return None
+
+def load_catalog():
+    p = find_first(CATALOG_PATHS)
+    if p: return json.load(open(p, encoding="utf-8-sig"))
+    return {"categories": []}
+
+def run(cmd):
+    print("+", cmd)
+    subprocess.run(cmd, shell=True, check=False)
+
+CSS = b"""
+window, dialog, messagedialog { background: #0a0a0c; color: #f2f2f4; }
+headerbar { background: #141416; color: #f2f2f4; border-bottom: 2px solid #e30613; }
+headerbar label, headerbar button { color: #f2f2f4; }
+label { color: #f2f2f4; font-size: 18px; }
+label.dim-label { color: #9a9aa2; font-size: 15px; }
+button { background: #1a1a1e; color: #f2f2f4; border: 2px solid #333; border-radius: 16px; padding: 18px; font-size: 18px; min-height: 64px; }
+button:hover { border-color: #e30613; }
+button:active { background: #e30613; }
+button.suggested-action { background: #e30613; color: white; border-color: #e30613; font-weight: bold; }
+entry, combobox { background: #1a1a1e; color: #f2f2f4; border: 1px solid #444; border-radius: 10px; padding: 10px; font-size: 17px; }
+entry:selected, entry selection { background: #e30613; color: white; }
+frame { border: 2px solid #333; border-radius: 16px; background: #121214; }
+expander { color: #f2f2f4; font-size: 20px; font-weight: bold; }
+stackswitcher button { background: #161618; color: #f2f2f4; border: 2px solid #2a2a2e; border-radius: 12px; padding: 12px 26px; font-size: 18px; min-height: 40px; }
+stackswitcher button:checked { background: #e30613; color: white; border-color: #e30613; font-weight: bold; }
+scrollbar slider { background: #e30613; border-radius: 8px; min-width: 14px; min-height: 40px; }
+separator { background: #2a2a2e; }
+check { min-width: 34px; min-height: 34px; }
+"""
+
+class AppCard(Gtk.Frame):
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.check = Gtk.CheckButton()
+        self.check.set_halign(Gtk.Align.START)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        box.set_margin_top(12); box.set_margin_bottom(12)
+        box.set_margin_start(12); box.set_margin_end(12)
+        pix = None
+        cand = app.get("icon", "")
+        if cand and "/" not in cand:
+            try:
+                pix = Gtk.IconTheme.get_default().load_icon(cand, 64, 0)
+            except Exception:
+                pix = None
+        if pix is None:
+            paths = ([cand] if cand and "/" in cand else []) + ["/usr/share/0xOS/logo.png", "./0xOS/assets/logo.png"]
+            for f in paths:
+                if f and os.path.exists(f):
+                    try:
+                        pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(f, 64, 64, True)
+                        break
+                    except Exception: pass
+        img = Gtk.Image()
+        if pix: img.set_from_pixbuf(pix)
+        else: img.set_from_icon_name("package-x-generic", Gtk.IconSize.DIALOG)
+        box.pack_start(img, False, False, 0)
+        txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        name = Gtk.Label()
+        name.set_markup("<b>%s</b>" % (app.get("name", "?"),))
+        name.set_halign(Gtk.Align.START)
+        txt.pack_start(name, False, False, 0)
+        d = app.get("tr_desc", "")
+        if d:
+            desc = Gtk.Label(label=d)
+            desc.set_halign(Gtk.Align.START)
+            desc.set_line_wrap(True)
+            desc.get_style_context().add_class("dim-label")
+            txt.pack_start(desc, False, False, 0)
+        box.pack_start(txt, True, True, 0)
+        box.pack_start(self.check, False, False, 0)
+        self.add(box)
+
+class SetupWindow(Gtk.Window):
+    PAGES = ["hosgeldin", "sistem", "uygulamalar"]
+    TITLES = {"hosgeldin": "Hosgeldin", "sistem": "Sistem", "uygulamalar": "Uygulamalar"}
+
+    def __init__(self):
+        super().__init__(title="0xOS Kurulum")
+        self.set_default_size(1280, 800)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), css, 600)
+        self.cat = load_catalog()
+        self.picks = set()
+        self.page_idx = 0
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.add(root)
+        self.switcher = Gtk.StackSwitcher()
+        self.switcher.set_halign(Gtk.Align.CENTER)
+        self.switcher.set_margin_top(10); self.switcher.set_margin_bottom(10)
+        root.pack_start(self.switcher, False, False, 0)
+        sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        root.pack_start(sep, False, False, 0)
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_duration(400)
+        self.stack.set_homogeneous(False)
+        root.pack_start(self.stack, True, True, 0)
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        nav.set_margin_top(12); nav.set_margin_bottom(16)
+        nav.set_margin_start(24); nav.set_margin_end(24)
+        self.btn_back = Gtk.Button(label="< Geri")
+        self.btn_back.connect("clicked", self.on_nav, -1)
+        self.btn_next = Gtk.Button(label="Ileri >")
+        self.btn_next.get_style_context().add_class("suggested-action")
+        self.btn_next.connect("clicked", self.on_nav, 1)
+        nav.pack_start(self.btn_back, False, False, 0)
+        nav.pack_end(self.btn_next, False, False, 0)
+        root.pack_start(nav, False, False, 0)
+        self.stack.add_titled(self.page_welcome(), "hosgeldin", "Hosgeldin")
+        self.stack.add_titled(self.page_system(), "sistem", "Sistem")
+        self.stack.add_titled(self.page_apps(), "uygulamalar", "Uygulamalar")
+        self.switcher.set_stack(self.stack)
+        self.stack.set_visible_child_name("hosgeldin")
+        # acilis fade-in animasyonu
+        self.set_opacity(0.0)
+        GLib.timeout_add(18, self._fade_in)
+
+    def _fade_in(self):
+        o = self.get_opacity() + 0.08
+        if o >= 1.0:
+            self.set_opacity(1.0)
+            return False
+        self.set_opacity(o)
+        return True
+
+    def on_nav(self, btn, direction):
+        self.page_idx = max(0, min(len(self.PAGES) - 1, self.page_idx + direction))
+        name = self.PAGES[self.page_idx]
+        self.stack.set_transition_type(
+            Gtk.StackTransitionType.SLIDE_LEFT if direction > 0 else Gtk.StackTransitionType.SLIDE_RIGHT)
+        self.stack.set_visible_child_name(name)
+
+    def page_welcome(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        box.set_margin_top(30); box.set_margin_bottom(30)
+        box.set_margin_start(40); box.set_margin_end(40)
+        logo_path = find_first(LOGO_PATHS)
+        if logo_path:
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo_path, 220, 220, True)
+                box.pack_start(Gtk.Image.new_from_pixbuf(pix), False, False, 0)
+            except Exception as e: print(e)
+        t = Gtk.Label()
+        t.set_markup("<span size='24000'><b>0xOS</b> - Fatih Tahta + Desktop</span>")
+        box.pack_start(t, False, False, 0)
+        s = Gtk.Label(label="Pardus'tan hafif, dokunmatik, takilmaz.\nDevam et: Sistem sekmesi -> dil/klavye/saat -> Uygulamalar sekmesinde secim.")
+        s.set_justify(Gtk.Justification.CENTER)
+        box.pack_start(s, False, False, 0)
+        return box
+
+    def page_system(self):
+        grid = Gtk.Grid(column_spacing=12, row_spacing=12)
+        grid.set_margin_top(30); grid.set_margin_start(40); grid.set_margin_end(40)
+        self.e_lang = Gtk.ComboBoxText(); [self.e_lang.append_text(x) for x in ["tr", "en"]]; self.e_lang.set_active(0)
+        self.e_kbd = Gtk.ComboBoxText(); [self.e_kbd.append_text(x) for x in ["trf - TR F", "trq - TR Q", "en - US"]]; self.e_kbd.set_active(0)
+        self.e_tz = Gtk.Entry(); self.e_tz.set_text("Europe/Istanbul")
+        self.e_user = Gtk.Entry(); self.e_user.set_text("ogrenci")
+        self.e_wifi = Gtk.Entry(); self.e_wifi.set_placeholder_text("WiFi SSID (bos gecebilirsin)")
+        self.e_pass = Gtk.Entry(); self.e_pass.set_visibility(False); self.e_pass.set_placeholder_text("WiFi sifre")
+        rows = [("Dil:", self.e_lang), ("Klavye:", self.e_kbd), ("Saat dilimi:", self.e_tz), ("Kullanici:", self.e_user), ("WiFi:", self.e_wifi), ("Sifre:", self.e_pass)]
+        for i,(lab,w) in enumerate(rows):
+            grid.attach(Gtk.Label(label=lab), 0, i, 1, 1)
+            grid.attach(w, 1, i, 1, 1)
+        btn = Gtk.Button(label="WiFi'ye Baglan")
+        btn.connect("clicked", self.on_wifi)
+        grid.attach(btn, 1, len(rows), 1, 1)
+        wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        wrap.pack_start(grid, False, False, 0)
+        return wrap
+
+    def on_wifi(self, b):
+        ssid = self.e_wifi.get_text().strip()
+        if not ssid: return
+        pw = self.e_pass.get_text()
+        run("nmcli dev wifi connect '%s' password '%s' || true" % (ssid, pw))
+
+    def page_apps(self):
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        outer.set_margin_top(12); outer.set_margin_start(20); outer.set_margin_end(20); outer.set_margin_bottom(12)
+        info = Gtk.Label(label="WiFi baglaninca secktiklerin otomatik kurulur. Sec: dokun / tikla.")
+        outer.pack_start(info, False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_vexpand(True)
+        lst = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        scroll.add(lst)
+        self.cards = []
+        for c in self.cat.get("categories", []):
+            exp = Gtk.Expander()
+            exp.set_label("%s" % (c.get("tr", c.get("id", "?")),))
+            exp.set_expanded(True)
+            flow = Gtk.FlowBox()
+            flow.set_max_children_per_line(2)
+            flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            for a in c.get("apps", []):
+                card = AppCard(a)
+                card.check.connect("toggled", self.on_toggle, a.get("pkg", ""))
+                flow.add(card)
+                self.cards.append(card)
+            exp.add(flow)
+            lst.pack_start(exp, False, False, 0)
+        outer.pack_start(scroll, True, True, 0)
+        btn = Gtk.Button(label="KUR - Secilenleri Kaydet + Kur")
+        btn.get_style_context().add_class("suggested-action")
+        btn.connect("clicked", self.on_install)
+        outer.pack_start(btn, False, False, 0)
+        return outer
+
+    def on_toggle(self, chk, pkg):
+        if chk.get_active(): self.picks.add(pkg)
+        else: self.picks.discard(pkg)
+
+    def on_install(self, b):
+        lang = self.e_lang.get_active_text()
+        kbd = (self.e_kbd.get_active_text() or "trf")[:3]
+        tz = self.e_tz.get_text() or "Europe/Istanbul"
+        user = self.e_user.get_text() or "ogrenci"
+        run("timedatectl set-timezone %s || true" % tz)
+        run("id %s || useradd -m -G wheel,audio,video %s || true" % (user, user))
+        pathlib.Path(PENDING).parent.mkdir(parents=True, exist_ok=True)
+        open(PENDING, "w").write("\n".join(sorted(self.picks)))
+        real = [p for p in self.picks if not p.startswith("0x")]
+        if real: run("sudo pacman -Sy --needed --noconfirm " + " ".join(real))
+        d = Gtk.MessageDialog(parent=self, flags=0, message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.OK, text="Kaydedildi: %d paket. %s" % (len(self.picks), PENDING))
+        d.run(); d.destroy()
+
+def main():
+    if not HAS_GTK:
+        print("GTK yok, TUI fallback: /usr/local/bin/0x-setup (eski) calistir.")
+        return os.system("/usr/local/bin/0x-setup")
+    w = SetupWindow()
+    w.connect("destroy", Gtk.main_quit)
+    w.show_all()
+    Gtk.main()
+
+if __name__ == "__main__":
+    main()

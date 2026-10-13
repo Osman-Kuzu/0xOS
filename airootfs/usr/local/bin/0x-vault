@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# 0x-vault - AES-256-XTS kasalar (LUKS2 + argon2id; standart kripto, saglam kullanim)
+# kullanim: 0x-vault kur <dosya> <MB> | ac <dosya> [isim] | kapat [isim] | liste | yardim
+set -u
+KOK=~/Vaults
+msg() { echo "0x-vault: $*"; }
+err() { echo "0x-vault HATA: $*" >&2; }
+
+kullan() {
+  cat <<'EOF'
+0x-vault - sifreli kasa (AES-256-XTS, LUKS2)
+  kur <dosya> <MB>   yeni kasa olustur
+  ac <dosya> [isim]  kasayi ac (~/Vaults/<isim>)
+  kapat [isim]       kasayi kapat
+  liste              acik kasalar
+  yardim             bu yazi
+EOF
+}
+
+case "${1:-yardim}" in
+  kur)
+    [ $# -eq 3 ] || { err "kullanim: 0x-vault kur <dosya> <MB>"; exit 1; }
+    [ -e "$2" ] && { err "dosya var: $2"; exit 1; }
+    dd if=/dev/urandom of="$2" bs=1M count="$3" status=none || exit 1
+    msg "LUKS2 bicimleniyor (sifre sorulacak)..."
+    sudo cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 --key-size 512 --pbkdf argon2id "$2" || exit 1
+    msg "kasa hazir: $2"
+    ;;
+  ac)
+    [ $# -ge 2 ] || { err "kullanim: 0x-vault ac <dosya> [isim]"; exit 1; }
+    isim="${3:-kasa}"
+    mkdir -p "$KOK/$isim"
+    sudo cryptsetup open "$2" "0x-$isim" || exit 1
+    sudo mount "/dev/mapper/0x-$isim" "$KOK/$isim" 2>/dev/null || {
+      sudo mkfs.ext4 -q "/dev/mapper/0x-$isim" || exit 1
+      sudo mount "/dev/mapper/0x-$isim" "$KOK/$isim" || exit 1
+    }
+    sudo chown -R "$(id -un):$(id -gn)" "$KOK/$isim"
+    msg "acik: $KOK/$isim"
+    ;;
+  kapat)
+    isim="${2:-kasa}"
+    sudo umount "$KOK/$isim" 2>/dev/null || true
+    sudo cryptsetup close "0x-$isim" || exit 1
+    msg "kapandi: $isim"
+    ;;
+  liste)
+    ls "$KOK" 2>/dev/null || msg "kasa yok."
+    sudo dmsetup ls 2>/dev/null | grep '^0x-' || true
+    ;;
+  *) kullan ;;
+esac

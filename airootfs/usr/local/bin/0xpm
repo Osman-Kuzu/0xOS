@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# 0xpm v2 - 0xOS package manager (Turkish/English pacman frontend)
+# install|remove|search|info|update|list|pick|queue|board-set|sec-set|desktop-set|repo-info|help
+# Turkish aliases: kur|sil|ara|bilgi|guncelle|liste|sec-kur|kuyruk-kur|tahta-kur|siber-kur|normal-kur|depo-bilgi|yardim
+set -u
+CATALOG=/etc/0xOS/catalog.json
+PENDING=/etc/0xOS/pending-apps
+EDITION_FILE=/etc/0xOS/edition
+
+# keep in sync with 0x-kurulum ED_* lists
+ED_TAHTA=(xournalpp evince libreoffice-still vlc touchegg onboard chromium firefox wine wine-mono wine-gecko winetricks)
+ED_NORMAL=(firefox thunderbird libreoffice-still vlc cups system-config-printer gimp audacity gnome-mahjongg gnome-mines gnome-software)
+ED_SIBER=(nmap wireshark-qt tcpdump aircrack-ng hydra john hashcat sqlmap nikto gobuster tor torsocks bind whois openbsd-netcat git base-devel neovim tmux btop htop 0xsec-tools iptables cryptsetup)
+
+msg() { echo "0xpm: $*"; }
+err() { echo "0xpm ERROR: $*" >&2; }
+
+has_net() {
+  timeout 6 getent hosts archlinux.org >/dev/null 2>&1
+}
+
+install_pkgs() {
+  [ $# -gt 0 ] || { err "usage: 0xpm install <packages...>"; return 1; }
+  has_net || err "no internet detected, trying anyway..."
+  if sudo pacman -S --needed "$@"; then
+    msg "installed: $*"
+  else
+    err "failed: $*. For AUR packages (*-bin): yay/paru required."
+    return 1
+  fi
+}
+
+remove_pkgs() {
+  [ $# -gt 0 ] || { err "usage: 0xpm remove <packages...>"; return 1; }
+  sudo pacman -Rns "$@"
+}
+
+search_pkgs() {
+  [ $# -gt 0 ] || { err "usage: 0xpm search <term>"; return 1; }
+  pacman -Ss "$@"
+}
+
+info_pkg() {
+  [ $# -gt 0 ] || { err "usage: 0xpm info <package>"; return 1; }
+  if pacman -Si "$1" 2>/dev/null; then
+    return 0
+  elif pacman -Qi "$1" 2>/dev/null; then
+    return 0
+  else
+    err "'$1' not in repos or system. Try '0xpm update' first."
+    return 1
+  fi
+}
+
+update_all() {
+  has_net || { err "no internet, cannot update."; return 1; }
+  sudo pacman -Syu
+}
+
+catalog_list() {
+  # $1 optional category id
+  [ -f "$CATALOG" ] || { err "no catalog: $CATALOG"; return 1; }
+  python3 - "$CATALOG" "${1:-}" <<'EOF'
+import json, sys
+cat = json.load(open(sys.argv[1]))
+f = sys.argv[2] if len(sys.argv) > 2 else ""
+n = 0
+for c in cat["categories"]:
+    if f and c["id"] != f:
+        continue
+    print("[%s] %s" % (c["id"], c.get("en", c.get("tr", c["id"]))))
+    for a in c["apps"]:
+        n += 1
+        desc = a.get("en_desc") or a.get("tr_desc", "")
+        tags = []
+        if a.get("aur"):
+            tags.append("AUR")
+        if a.get("local"):
+            tags.append("0xos-repo")
+        if a.get("meta"):
+            tags.append("set")
+        print(" %d) %s (%s) - %s %s" % (n, a["name"], a["pkg"], desc,
+                                        ("[%s]" % " ".join(tags)) if tags else ""))
+EOF
+}
+
+catalog_pick() {
+  # $1 number -> "pkg|aur|local|meta|name"
+  python3 - "$CATALOG" "$1" <<'EOF'
+import json, sys
+cat = json.load(open(sys.argv[1]))
+want = int(sys.argv[2])
+n = 0
+for c in cat["categories"]:
+    for a in c["apps"]:
+        n += 1
+        if n == want:
+            print("%s|%d|%d|%d|%s" % (a["pkg"], bool(a.get("aur")),
+                                      bool(a.get("local")), bool(a.get("meta")), a["name"]))
+            sys.exit(0)
+print("NONE")
+sys.exit(1)
+EOF
+}
+
+pick_install() {
+  [ -f "$CATALOG" ] || { err "no catalog: $CATALOG"; return 1; }
+  catalog_list
+  echo -n "Pick a number (empty aborts): "
+  read -r sel
+  [ -n "$sel" ] || { msg "aborted."; return 0; }
+  line=$(catalog_pick "$sel") || { err "invalid number."; return 1; }
+  pkg=${line%%|*}
+  rest=${line#*|}
+  aur=${rest%%|*}
+  if [ "$aur" = "1" ]; then
+    if command -v yay >/dev/null 2>&1; then
+      yay -S --needed "$pkg"
+    elif command -v paru >/dev/null 2>&1; then
+      paru -S --needed "$pkg"
+    else
+      err "'$pkg' is an AUR package, yay/paru not installed. '0xpm install yay' first."
+      return 1
+    fi
+  else
+    install_pkgs "$pkg"
+  fi
+}
+
+aur_helper() {
+  has_net || { err "no internet, cannot bootstrap yay."; return 1; }
+  sudo pacman -S --needed --noconfirm git base-devel || return 1
+  rm -rf /tmp/yay-bin
+  git clone https://aur.archlinux.org/yay-bin.git /tmp/yay-bin || return 1
+  ( cd /tmp/yay-bin && makepkg -si --noconfirm ) || return 1
+  msg "yay kuruldu. Artik AUR paketleri kurulabilir."
+}
+
+queue_install() {
+  # first-boot: consume the wizard's pending-apps
+  if [ ! -f "$PENDING" ]; then
+    msg "queue empty (no $PENDING)."
+    [ -f "$EDITION_FILE" ] && msg "edition: $(cat "$EDITION_FILE")"
+    return 0
+  fi
+  mapfile -t pkgs < <(grep -v '^[[:space:]]*$' "$PENDING" 2>/dev/null | grep -v '^#' || true)
+  [ "${#pkgs[@]}" -gt 0 ] || { msg "queue empty."; return 0; }
+  msg "installing ${#pkgs[@]} packages..."
+  if sudo pacman -S --needed --noconfirm "${pkgs[@]}"; then
+    sudo rm -f "$PENDING"
+    msg "queue done."
+  else
+    err "some packages failed, queue kept: $PENDING"
+    return 1
+  fi
+}
+
+repo_info() {
+  if grep -q '^\[0xos\]' /etc/pacman.conf 2>/dev/null; then
+    grep -A2 '^\[0xos\]' /etc/pacman.conf
+    count=$(pacman -Sl 0xos 2>/dev/null | wc -l)
+    msg "packages in [0xos] repo: $count"
+  else
+    msg "[0xos] repo not configured. See repo/pacman-0xos.conf."
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+0xpm - 0xOS package manager
+  install <pkgs...>   install              (kur)
+  remove <pkgs...>    remove + orphans     (sil)
+  search <term>       search repos         (ara)
+  info <package>      show version/deps    (bilgi)
+  update              upgrade all          (guncelle)
+  list [category]     catalog              (liste)
+  pick                catalog number-pick  (sec-kur)
+  aur-kur             yay bootstrap (AUR icin) (yay-kur)
+  queue               install wizard queue (kuyruk-kur)
+  board-set           smart-board set      (tahta-kur)
+  sec-set             security set         (siber-kur)
+  desktop-set         daily-use set        (normal-kur)
+  repo-info           [0xos] repo status   (depo-bilgi)
+  help                this text            (yardim)
+EOF
+}
+
+cmd="${1:-help}"
+if [ $# -gt 0 ]; then shift; fi
+case "$cmd" in
+  install|kur) install_pkgs "$@" ;;
+  remove|sil) remove_pkgs "$@" ;;
+  search|ara) search_pkgs "$@" ;;
+  info|bilgi) info_pkg "$@" ;;
+  update|guncelle) update_all ;;
+  list|liste) catalog_list "$@" ;;
+  pick|sec-kur) pick_install ;;
+  aur-kur|yay-kur) aur_helper ;;
+  queue|kuyruk-kur) queue_install ;;
+  board-set|tahta-kur) install_pkgs "${ED_TAHTA[@]}" ;;
+  sec-set|siber-kur) install_pkgs "${ED_SIBER[@]}" ;;
+  desktop-set|normal-kur) install_pkgs "${ED_NORMAL[@]}" ;;
+  repo-info|depo-bilgi) repo_info ;;
+  help|yardim|-h|--help|"") usage ;;
+  *) err "unknown command: $cmd"; usage; exit 1 ;;
+esac

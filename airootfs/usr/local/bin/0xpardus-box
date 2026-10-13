@@ -1,0 +1,19 @@
+﻿#!/usr/bin/env bash
+# 0xpardus-box — Arch’ta Pardus/.deb çalıştır (Distrobox Debian stable)
+set -e
+NAME="pardus-compat"
+if ! distrobox list | grep -q $NAME; then
+  echo "[0xOS] Debian kutusu kuruluyor (ilk seferde ~500MB indirir)..."
+  distrobox create --name $NAME --image docker.io/library/debian:stable --additional-packages "ca-certificates curl wget"
+fi
+if [ "$1" = "run" ]; then
+  shift
+  distrobox enter $NAME -- "$@"
+elif [ "$1" = "install-deb" ]; then
+  deb="$2"
+  distrobox enter $NAME -- sudo apt update "&&" sudo apt install -y "$deb"
+else
+  echo "kullanim: 0xpardus-box run <komut> | 0xpardus-box install-deb ./uygulama.deb"
+  echo "ornek: 0xpardus-box run bash"
+  distrobox enter $NAME
+fi

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=EBA
+Name[tr]=EBA
+Comment=EBA canli ders (kiosk)
+Exec=chromium --kiosk https://www.eba.gov.tr
+Icon=chromium
+Terminal=false
+Type=Application
+Categories=Education;
+StartupNotify=true

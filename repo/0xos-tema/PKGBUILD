@@ -1,0 +1,17 @@
+# 0xOS deposu: tema magazasi
+pkgname=0xos-tema
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS tema magazasi (duvar kagidi, vurgu, gorunum)"
+arch=('any')
+license=('CC0')
+depends=('bash' 'python' 'python-gobject' 'gtk3')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  install -Dm755 "$A/usr/local/bin/0x-tema" "$pkgdir/usr/local/bin/0x-tema"
+  install -Dm644 "$A/usr/share/applications/0x-tema.desktop" \
+    "$pkgdir/usr/share/applications/0x-tema.desktop"
+}

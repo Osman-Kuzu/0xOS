@@ -1,0 +1,35 @@
+# 0xOS GNOME varsayilanlari - SISTEM GENELI (ilk kabuk acilisinda gecerli)
+# Uzanti etkinlestirme burada olur; 0xos-defaults script'ine bagimli degildir.
+
+[org.gnome.shell]
+enabled-extensions=['0xos-theme@0xos', 'dash-to-panel@jderose9.github.com', 'ding@rastersoft.com']
+favorite-apps=['0x-install.desktop', 'firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop']
+
+[org.gnome.shell.extensions.dash-to-panel]
+panel-positions='{"0":"BOTTOM"}'
+panel-sizes='{"0":48}'
+group-apps=false
+stockgs-keep-top-panel=false
+hide-overview-on-startup=true
+show-apps-icon-file='/usr/share/pixmaps/0xOS.png'
+show-apps-icon-side-padding=4
+
+[org.gnome.shell.extensions.ding]
+show-home=true
+show-trash=true
+show-volumes=true
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg'
+picture-options='zoom'
+primary-color='#0a0a0c'
+color-shading-type='solid'
+
+[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'
+
+[org.gnome.desktop.interface]
+color-scheme='prefer-dark'
+gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'

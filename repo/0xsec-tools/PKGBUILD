@@ -1,0 +1,17 @@
+# 0xOS deposu: siber guvenlik araclari (kasa + tor + ag izleme)
+pkgname=0xsec-tools
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS siber guvenlik araclari (vault, tor-route, netwatch)"
+arch=('any')
+license=('CC0')
+depends=('bash' 'tor' 'iptables' 'cryptsetup' 'iproute2' 'python')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  for t in 0x-vault 0x-tor-route 0x-netwatch; do
+    install -Dm755 "$A/usr/local/bin/$t" "$pkgdir/usr/local/bin/$t"
+  done
+}

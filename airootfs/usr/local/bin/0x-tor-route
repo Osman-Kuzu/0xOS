@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# 0x-tor-route - tum TCP + DNS'i Tor'dan gecir (seffaf; Tor zaten 3 halka kullanir)
+# DIKKAT: opt-in! Acikken EBA/bankacilik/okul agi bozulur, UDP calismaz.
+# kullanim: 0x-tor-route ac | kapat | durum
+set -u
+ZINCIR=0XTOR
+TRANS=9040
+DNSP=5353
+BLOK='# 0xos-tor'
+msg() { echo "0x-tor-route: $*"; }
+err() { echo "0x-tor-route HATA: $*" >&2; }
+
+torrc_ekle() {
+  grep -q "$BLOK" /etc/tor/torrc 2>/dev/null && return 0
+  sudo sh -c "cat >> /etc/tor/torrc" <<EOF || return 1
+$BLOK
+TransPort 127.0.0.1:$TRANS
+DNSPort 127.0.0.1:$DNSP
+AutomapHostsOnResolve 1
+AvoidDiskWrites 1
+$BLOK
+EOF
+}
+
+torrc_temizle() {
+  sudo sed -i "/$BLOK/,/$BLOK/d" /etc/tor/torrc 2>/dev/null || true
+}
+
+case "${1:-durum}" in
+  ac)
+    command -v tor >/dev/null || { err "tor kurulu degil: 0xpm kur tor"; exit 1; }
+    [ "$(id -u)" = "0" ] || { err "root gerekli: sudo 0x-tor-route ac"; exit 1; }
+    torrc_ekle || exit 1
+    systemctl restart tor || { err "tor baslamadi"; exit 1; }
+    sleep 3
+    iptables -t nat -N $ZINCIR 2>/dev/null || iptables -t nat -F $ZINCIR
+    iptables -t nat -C OUTPUT -j $ZINCIR 2>/dev/null || iptables -t nat -A OUTPUT -j $ZINCIR
+    iptables -t nat -A $ZINCIR -m owner --uid-owner tor -j RETURN
+    iptables -t nat -A $ZINCIR -d 127.0.0.0/8 -j RETURN
+    iptables -t nat -A $ZINCIR -p udp --dport 53 -j REDIRECT --to-ports $DNSP
+    iptables -t nat -A $ZINCIR -p tcp --dport 53 -j REDIRECT --to-ports $DNSP
+    iptables -t nat -A $ZINCIR -p tcp -j REDIRECT --to-ports $TRANS
+    iptables -t nat -A $ZINCIR -p udp -j DROP
+    ip6tables -A OUTPUT -j DROP 2>/dev/null || true
+    msg "ACIK: tum TCP+DNS Tor'da. UDP kapali. Kapatmayi unutma: 0x-tor-route kapat"
+    ;;
+  kapat)
+    [ "$(id -u)" = "0" ] || { err "root gerekli: sudo 0x-tor-route kapat"; exit 1; }
+    iptables -t nat -D OUTPUT -j $ZINCIR 2>/dev/null || true
+    iptables -t nat -F $ZINCIR 2>/dev/null || true
+    iptables -t nat -X $ZINCIR 2>/dev/null || true
+    ip6tables -D OUTPUT -j DROP 2>/dev/null || true
+    torrc_temizle
+    systemctl restart tor 2>/dev/null || true
+    msg "KAPALI: normal aga donuldu."
+    ;;
+  durum)
+    systemctl is-active tor 2>/dev/null || echo "tor: kapali"
+    if iptables -t nat -C OUTPUT -j $ZINCIR 2>/dev/null; then
+      echo "yonlendirme: ACIK"
+    else
+      echo "yonlendirme: kapali"
+    fi
+    ;;
+  *) echo "kullanim: 0x-tor-route ac | kapat | durum" ;;
+esac

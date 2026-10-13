@@ -1,0 +1,6 @@
+﻿[Desktop Entry]
+Type=Application
+Name=E-Okul
+Exec=/usr/local/bin/0xeokul
+Icon=/usr/share/0xOS/logo.png
+Categories=Education;

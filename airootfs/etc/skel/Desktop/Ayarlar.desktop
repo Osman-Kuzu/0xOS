@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Ayarlar
+Name[en]=Settings
+Comment=Sistem ayarlari
+Exec=gnome-control-center
+Icon=org.gnome.Settings
+Terminal=false
+Type=Application
+Categories=Settings;
+StartupNotify=true

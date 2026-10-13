@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# 0x-firstboot - wizard kuyrugunu ilk acilista kur (0xpm'den bagimsiz)
+P=/etc/0xOS/pending-apps
+# dil destegi: secili locale uretilmemisse uret (GNOME cevirileri icin sart)
+LANGCODE=$(cat /etc/0xOS/lang 2>/dev/null || echo tr_TR.UTF-8)
+if ! locale -a 2>/dev/null | grep -qi "^${LANGCODE%%.*}"; then
+  for L in tr_TR.UTF-8 en_US.UTF-8 de_DE.UTF-8 fr_FR.UTF-8 es_ES.UTF-8 it_IT.UTF-8 nl_NL.UTF-8 pt_PT.UTF-8 el_GR.UTF-8 bg_BG.UTF-8 ru_RU.UTF-8 ar_SA.UTF-8 fa_IR.UTF-8 ur_PK.UTF-8; do
+    sed -i "s/^#\($L UTF-8\)/\1/" /etc/locale.gen 2>/dev/null || true
+  done
+  locale-gen >/var/log/0xos-locale.log 2>&1 || true
+fi
+[ -f "$P" ] || exit 0
+pkgs=$(grep -v '^[[:space:]]*#' "$P" | grep -v '^[[:space:]]*$' | tr '\n' ' ')
+if [ -z "$pkgs" ]; then
+  rm -f "$P"
+  exit 0
+fi
+echo "0x-firstboot: kuyruk kuruluyor:$pkgs"
+if pacman -S --needed --noconfirm $pkgs; then
+  rm -f "$P"
+  echo "0x-firstboot: kuyruk tamam."
+else
+  echo "0x-firstboot: bazi paketler kurulamadi, kuyruk korundu" >&2
+  exit 1
+fi

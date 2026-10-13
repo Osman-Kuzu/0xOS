@@ -1,0 +1,8 @@
+﻿[Unit]
+Description=0xOS ilk acilis
+After=graphical.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/0x-device-choose
+[Install]
+WantedBy=graphical.target

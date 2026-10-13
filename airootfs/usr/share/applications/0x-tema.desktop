@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Tema Mağazası
+Comment=Duvar kağıdı, vurgu rengi, açık/koyu tema
+Exec=/usr/local/bin/0x-tema
+Icon=preferences-desktop-theme
+Terminal=false
+Type=Application
+Categories=Settings;DesktopSettings;
+StartupNotify=true

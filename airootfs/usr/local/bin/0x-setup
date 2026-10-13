@@ -1,0 +1,71 @@
+﻿#!/usr/bin/env python3
+# 0x-setup — Ubuntu-tarzi ilk acilis sihirbazi (TR default)
+# Calamares bitince ilk login’de otomatik acar. WiFi baglaninca sectigin uygulamalari kurar.
+import json, os, subprocess, pathlib
+CATALOG = "/etc/0xOS/catalog.json"
+PENDING = "/etc/0xOS/pending-apps"
+LOGO = "/usr/share/0xOS/logo.svg"  # senin hazırladığın logo buraya gelecek, yoksa placeholder
+
+def load_catalog():
+    for p in [CATALOG, "./apps/catalog.json", "apps/catalog.json"]:
+        if os.path.exists(p):
+            return json.load(open(p, encoding="utf-8"))
+    return {"categories": []}
+
+def run(cmd):
+    print("+", cmd)
+    try: subprocess.run(cmd, shell=True, check=False)
+    except Exception as e: print(e)
+
+def main_tui():
+    # GTK yoksa bile calissin diye TUI fallback — dokunmatik tahtada buyuk yazili
+    cat = load_catalog()
+    print("=== 0xOS Hosgeldin / Welcome ===")
+    print(f"Logo: {LOGO} {'(bulunamadi, placeholder kullaniliyor)' if not os.path.exists(LOGO) else '(tamam)'}")
+    lang = input("Dil/Language [tr/en] (default tr): ") or "tr"
+    kbd = input("Klavye [trf=TR F / trq=TR Q / en] (default trf): ") or "trf"
+    tz = input("Saat dilimi / Timezone (default Europe/Istanbul): ") or "Europe/Istanbul"
+    user = input("Kullanici adi (default ogrenci): ") or "ogrenci"
+    print(f"\n[ayar] dil={lang} klavye={kbd} tz={tz} user={user}")
+    run(f"localectl set-keymap {'tr' if kbd!='en' else 'us'} || true")
+    run(f"timedatectl set-timezone {tz} || true")
+    run(f"id {user} || useradd -m -G wheel,audio,video {user} || true")
+
+    print("\n--- WiFi (tahta kabloluya bagliysa bos gec) ---")
+    run("nmcli dev wifi list --rescan yes 2>/dev/null | head -20 || true")
+    ssid = input("WiFi SSID (bos gecebilirsin): ")
+    if ssid:
+        import getpass
+        pw = getpass.getpass("WiFi sifre: ")
+        run(f"nmcli dev wifi connect '{ssid}' password '{pw}' || true")
+
+    print("\n=== Hangi uygulamalari indirmek istiyorsun? (WiFi baglaninca otomatik kurulur) ===")
+    picks = []
+    for c in cat.get("categories", []):
+        title = c.get("tr", c["id"])
+        print(f"\n[{title}]")
+        for a in c.get("apps", []):
+            ans = input(f"  {a['name']} — {a.get('tr_desc','')} ? [e/H]: ").lower()
+            if ans in ("", "e", "evet", "y", "yes"):
+                picks.append(a["pkg"])
+                print(f"    + {a['name']} (icon: {a.get('icon')})")
+    pathlib.Path(PENDING).parent.mkdir(parents=True, exist_ok=True)
+    open(PENDING, "w").write("\n".join(picks))
+    print(f"\n{picks} -> {PENDING} kaydedildi.")
+    if picks:
+        go = input("Simdi internet varsa hemen kurayim mi? [e/H]: ").lower()
+        if go in ("", "e", "y", "yes"):
+            run("pacman -Sy --needed --noconfirm " + " ".join([p for p in picks if not p.startswith('0x')]))
+            print("Yerel 0x paketleri (eba-webapp, pardus-box) ayrica kurulacak.")
+    print("\nBitti! Logo hazır olunca /usr/share/0xOS/logo.svg üzerine koy, wizard otomatik kullanır.")
+    open("/tmp/0x-setup-done", "w").write("done")
+
+if __name__ == "__main__":
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk
+        print("# GTK bulundu ama bu v0.1 TUI calisiyor — v0.2de logolu grid UI gelecek (sen logo verince).")
+    except Exception:
+        pass
+    main_tui()

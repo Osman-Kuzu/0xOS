@@ -1,0 +1,28 @@
+# 0xOS deposu: varsayilan ayarlar, gschema, autostart, skel, locale, sudoers
+pkgname=0xos-config
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS sistem varsayilanlari (GNOME, klavye, locale, sudo)"
+arch=('any')
+license=('CC0')
+depends=('dconf' 'glib2')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  install -Dm755 "$A/usr/local/bin/0xos-defaults" "$pkgdir/usr/local/bin/0xos-defaults"
+  install -Dm644 "$A/usr/share/glib-2.0/schemas/10-0xos.gschema.override" \
+    "$pkgdir/usr/share/glib-2.0/schemas/10-0xos.gschema.override"
+  install -Dm644 "$A/etc/xdg/autostart/0x-setup.desktop" \
+    "$pkgdir/etc/xdg/autostart/0x-setup.desktop"
+  install -Dm644 "$A/etc/xdg/autostart/0xos-defaults.desktop" \
+    "$pkgdir/etc/xdg/autostart/0xos-defaults.desktop"
+  for f in 0xOS-Kur.desktop Ayarlar.desktop Bilgisayar.desktop; do
+    install -Dm755 "$A/etc/skel/Desktop/$f" "$pkgdir/etc/skel/Desktop/$f"
+  done
+  install -Dm644 "$A/etc/locale.conf" "$pkgdir/etc/locale.conf"
+  install -Dm644 "$A/etc/vconsole.conf" "$pkgdir/etc/vconsole.conf"
+  install -Dm644 "$A/etc/0xOS/keyboard.conf" "$pkgdir/etc/0xOS/keyboard.conf"
+  install -Dm440 "$A/etc/sudoers.d/live" "$pkgdir/etc/sudoers.d/live"
+}

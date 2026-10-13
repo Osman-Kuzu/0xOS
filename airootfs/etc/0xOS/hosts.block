@@ -1,0 +1,13 @@
+# 0xOS tracker block — v0.1 minimal (v1de StevenBlack full gelecek)
+# kaynak: https://github.com/StevenBlack/hosts
+127.0.0.1 localhost
+::1 localhost
+0.0.0.0 google-analytics.com
+0.0.0.0 www.google-analytics.com
+0.0.0.0 doubleclick.net
+0.0.0.0 facebook.net
+0.0.0.0 connect.facebook.net
+0.0.0.0 telemetry.mozilla.org
+0.0.0.0 aus5.mozilla.org
+0.0.0.0 telemetry.microsoft.com
+0.0.0.0 vortex.data.microsoft.com

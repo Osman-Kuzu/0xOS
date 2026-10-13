@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# 0x-autotune v2 - Faz gercegine gore: Faz1 4GB / Faz2 8GB / Faz3 16GB, hepsi SSD
+set -e
+RAM=$(free -g | awk "/Mem:/ {print \$2}")
+CPU=$(nproc)
+ROTA=$(lsblk -d -o ROTA -n 2>/dev/null | head -1 | tr -d " ")
+GPU=$(lspci 2>/dev/null | grep -i vga | head -1 || echo unknown)
+echo "[0x-autotune] RAM=${RAM}G CPU=${CPU} ROTA=${ROTA} GPU=${GPU}"
+TIER=mid
+FAZ="Faz1"
+if [ "$RAM" -ge 12 ]; then
+  TIER=high; FAZ="Faz3"
+elif [ "$RAM" -ge 6 ]; then
+  TIER=high; FAZ="Faz2"
+elif [ "$RAM" -ge 3 ]; then
+  TIER=mid; FAZ="Faz1"
+else
+  TIER=low; FAZ="Faz0-eski"
+fi
+if [ "$ROTA" = "1" ]; then
+  TIER=low
+fi
+mkdir -p /etc/0xOS
+echo "$TIER" > /etc/0xOS/tier
+echo "$FAZ" > /etc/0xOS/faz
+echo "[0x-autotune] $FAZ -> $TIER"
+cat /etc/0xOS/tier

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# 0x-netwatch - supheli baglanti monitoru (mavi takim: dinleyen port + yabanci baglanti)
+# kullanim: 0x-netwatch [durum] | izle [saniye]
+set -u
+msg() { echo "0x-netwatch: $*"; }
+
+anlik() {
+  echo "--- dinleyen portlar ---"
+  ss -tlnp 2>/dev/null | awk 'NR>1 {print $1, $4, $6}' || true
+  echo "--- dis baglantilar (ESTABLISHED) ---"
+  ss -tnp state established 2>/dev/null | awk 'NR>1 {print $4, "->", $5, $6}' || true
+}
+
+case "${1:-durum}" in
+  durum) anlik ;;
+  izle)
+    bek="${2:-5}"
+    msg "izleniyor (yeni dinleyici = alarm, cikis: Ctrl+C)..."
+    once=$(ss -tlnp 2>/dev/null | awk 'NR>1{print $4}' | sort)
+    while true; do
+      sleep "$bek"
+      simdi=$(ss -tlnp 2>/dev/null | awk 'NR>1{print $4}' | sort)
+      yeni=$(comm -13 <(echo "$once") <(echo "$simdi"))
+      [ -n "$yeni" ] && { echo "ALARM yeni dinleyici:"; echo "$yeni"; }
+      once="$simdi"
+    done
+    ;;
+  *) echo "kullanim: 0x-netwatch [durum] | izle [saniye]" ;;
+esac

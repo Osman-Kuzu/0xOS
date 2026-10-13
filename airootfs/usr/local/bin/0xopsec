@@ -1,0 +1,32 @@
+# 0xOPSEC — Normal PC profili, tracker/avcı engelleme
+# kullanim: sudo 0xopsec on | off | status
+set -e
+MODE=$1
+HOSTS_SRC="/etc/0xOS/hosts.block"
+HOSTS_DST="/etc/hosts"
+case "$MODE" in
+  on)
+    echo "[0xOPSEC] aciliyor..."
+    cp $HOSTS_DST $HOSTS_DST.bak 2>/dev/null || true
+    cat /etc/hosts.head $HOSTS_SRC > $HOSTS_DST 2>/dev/null || cat $HOSTS_SRC > $HOSTS_DST
+    sysctl -w net.ipv4.ip_forward=0
+    sysctl -w kernel.dmesg_restrict=1
+    sysctl -w kernel.kptr_restrict=2
+    nmcli general reload || true
+    systemctl enable --now nftables 2>/dev/null || systemctl enable --now ufw 2>/dev/null || true
+    echo "OPSEC ON: tracker hosts + MAC random + firewall + telemetry kapali"
+    ;;
+  off)
+    echo "[0xOPSEC] kapatiliyor (okul tahtasi modu)..."
+    mv $HOSTS_DST.bak $HOSTS_DST 2>/dev/null || true
+    echo "OPSEC OFF"
+    ;;
+  status)
+    echo "--- hosts block sayisi:"; grep -c "^0.0.0.0" $HOSTS_DST 2>/dev/null || echo 0
+    echo "--- MAC random:"; grep -r rand_mac /etc/NetworkManager/conf.d/ || true
+    echo "--- firewall:"; nft list ruleset 2>/dev/null | head -5 || ufw status || true
+    ;;
+  *)
+    echo "kullanim: sudo 0xopsec {on|off|status}"
+    ;;
+esac

@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# 0xos-defaults v8 - 0xOS GNOME varsayilanlari (her giriste, idempotent)
+g(){ gsettings set "$@" >/dev/null 2>&1 || true; }
+dw(){ dconf write "$1" "$2" >/dev/null 2>&1 || true; }
+
+# duvar kagidi: sadece ilk giriste varsayilan; sonra kullanicinin secimine saygi.
+# yakinlastirma/siyah zemin HER giriste zorunlu (her resimde bosluksuz dolgu).
+if [ ! -f "$HOME/.config/0xos-wall-done" ]; then
+  g org.gnome.desktop.background picture-uri "file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg"
+  g org.gnome.desktop.background picture-uri-dark "file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg"
+  mkdir -p "$HOME/.config" 2>/dev/null || true
+  touch "$HOME/.config/0xos-wall-done" 2>/dev/null || true
+fi
+g org.gnome.desktop.background picture-options "zoom"
+g org.gnome.desktop.background primary-color "#0a0a0c"
+g org.gnome.desktop.background color-shading-type "solid"
+# pencere dugmeleri: kucult + buyut + kapat (yalniz kapat degil)
+g org.gnome.desktop.wm.preferences button-layout ":minimize,maximize,close"
+g org.gnome.desktop.interface icon-theme "Papirus-Dark"
+g org.gnome.desktop.interface gtk-theme "Adwaita-dark"
+g org.gnome.desktop.interface color-scheme "prefer-dark"
+g org.gnome.desktop.interface enable-hot-corners false
+# animasyonlar ACIK (swish + pencere buyume icin gerekli)
+g org.gnome.desktop.interface enable-animations true
+# live'da ekran kilidi/sifre sorunu olmasin
+g org.gnome.desktop.screensaver lock-enabled false
+g org.gnome.desktop.screensaver idle-activation-enabled false
+
+# uzantilar: tema dugmesi + taskbar + masaustu ikonlari (ArcMenu kapali: logo show-apps'ta)
+# NOT: taban listesi 3 bilinen UUID'yi icerir; dongu yalnizca EK uzerine yazar,
+# boylece algilama patlasa bile etkin uzanti KAYBETMEYIZ (gschema default'u da ayni).
+EX="['0xos-theme@0xos', 'dash-to-panel@jderose9.github.com', 'ding@rastersoft.com'"
+for m in /usr/share/gnome-shell/extensions/*/metadata.json; do
+  [ -f "$m" ] || continue
+  u=$(grep -o '"uuid"[[:space:]]*:[[:space:]]*"[^"]*"' "$m" 2>/dev/null | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+  case "$u" in
+    ding@rastersoft.com) ;;  # zaten tabanda
+    ding@*|*desktop-icons*) EX="$EX, '$u'" ;;
+  esac
+done
+EX="$EX]"
+g org.gnome.shell enabled-extensions "$EX"
+# CLI ile de zorla enable + log (teshis)
+{
+  echo "=== 0xos-defaults $(date) ==="
+  ls /usr/share/gnome-shell/extensions/ 2>/dev/null
+  gnome-extensions enable 0xos-theme@0xos 2>&1 || true
+  gnome-extensions enable dash-to-panel@jderose9.github.com 2>&1 || true
+  gnome-extensions disable arcmenu@arcmenu.com 2>&1 || true
+  for m in /usr/share/gnome-shell/extensions/*/metadata.json; do
+    [ -f "$m" ] || continue
+    u=$(grep -o '"uuid"[[:space:]]*:[[:space:]]*"[^"]*"' "$m" 2>/dev/null | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+    case "$u" in
+      ding@*|*desktop-icons*) gnome-extensions enable "$u" 2>&1 || true ;;
+    esac
+  done
+  gnome-extensions list 2>&1
+} >> /tmp/0xos-defaults.log 2>&1 || true
+
+# taskbar: altta, 48px + SOLDA LOGOMUZ (Windows tarzi baslat)
+dw /org/gnome/shell/extensions/dash-to-panel/panel-positions "'{\"0\":\"BOTTOM\"}'"
+dw /org/gnome/shell/extensions/dash-to-panel/panel-sizes "'{\"0\":48}'"
+dw /org/gnome/shell/extensions/dash-to-panel/group-apps false
+# ust bar kapali (taskbar'da saat/tepsi zaten var)
+dw /org/gnome/shell/extensions/dash-to-panel/stockgs-keep-top-panel false
+dw /org/gnome/shell/extensions/dash-to-panel/show-apps-icon-file "'/usr/share/pixmaps/0xOS.png'"
+dw /org/gnome/shell/extensions/dash-to-panel/show-apps-icon-side-padding 4
+
+# masaustu: Ev + Cop + takili suruculer
+g org.gnome.shell.extensions.ding show-home true
+g org.gnome.shell.extensions.ding show-trash true
+g org.gnome.shell.extensions.ding show-volumes true
+
+# masaustu .desktop ikonlari: once sahiplen (skel root gelir), sonra guvenilir isaretle
+if [ -d "$HOME/Desktop" ]; then
+  sudo -n chown -R "$USER:$USER" "$HOME/Desktop" 2>/dev/null || true
+  for f in "$HOME"/Desktop/*.desktop; do
+    [ -f "$f" ] || continue
+    chmod +x "$f" 2>/dev/null || true
+    gio set "$f" metadata::trusted true 2>/dev/null || true
+  done
+  gio set "$HOME/Desktop" metadata::trusted true 2>/dev/null || true
+fi
+
+# yazilim magazasinin arka planda indirme yapmasi kapali (RAM/CPU)
+g org.gnome.software download-updates false
+
+# canli/kurulu pacman.conf: multilib + gomulu [0xos] deposu (idempotent, root varsa)
+if ! grep -q '^\[0xos\]' /etc/pacman.conf 2>/dev/null; then
+  if grep -q '^#\[multilib\]' /etc/pacman.conf 2>/dev/null; then
+    sudo -n sed -i '/^#\[multilib\]/{s/^#//;n;s/^#//}' /etc/pacman.conf 2>/dev/null || true
+  fi
+  sudo -n sh -c 'printf "\n[0xos]\nSigLevel = Never\nServer = file:///usr/share/0xOS/repo\n" >> /etc/pacman.conf' 2>/dev/null || true
+fi
+# hostname cozumleme uyarisini onle (sudo: unable to resolve host)
+grep -q 0xos /etc/hosts 2>/dev/null || echo "127.0.1.1 0xos.localdomain 0xos" | sudo -n tee -a /etc/hosts >/dev/null 2>&1 || true
+
+# en sekmeler: Kur + Tarayici + Dosya + Terminal + Ayarlar
+g org.gnome.shell favorite-apps "['0x-install.desktop','firefox.desktop','org.gnome.Nautilus.desktop','org.gnome.Terminal.desktop','org.gnome.Settings.desktop']"
+
+# teshis: gerceklesen degerleri loga dok (uzaktan teshis icin)
+{
+  echo "--- effective ---"
+  gsettings get org.gnome.desktop.background picture-uri 2>&1
+  gsettings get org.gnome.desktop.background picture-options 2>&1
+  gsettings get org.gnome.desktop.wm.preferences button-layout 2>&1
+  xrandr 2>/dev/null | grep -w connected || true
+  free -h 2>/dev/null | head -2 || true
+} >> /tmp/0xos-defaults.log 2>&1 || true
+exit 0

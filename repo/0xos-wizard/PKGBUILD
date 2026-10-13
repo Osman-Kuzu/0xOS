@@ -1,0 +1,15 @@
+# 0xOS deposu: kurulum sihirbazi
+pkgname=0xos-wizard
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS kurulum sihirbazi (dil/klavye/net/surum/saat)"
+arch=('any')
+license=('CC0')
+depends=('python' 'python-gobject' 'gtk3' 'networkmanager' 'sudo')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  install -Dm755 "$A/usr/local/bin/0x-kurulum" "$pkgdir/usr/local/bin/0x-kurulum"
+}

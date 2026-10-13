@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+# 0x-tema - Tema Mağazası: vurgu rengi + duvar kağıdı + açık/koyu
+import os
+import re
+import glob
+import pathlib
+import subprocess
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GdkPixbuf
+
+WALL_DIR = "/usr/share/backgrounds/0xOS"
+KNOWN_HEX = {"blue": "#3584e4", "teal": "#2190a4", "green": "#3a944f",
+             "yellow": "#c88800", "orange": "#ed5b00", "red": "#e30613",
+             "pink": "#d56199", "purple": "#9141ac", "slate": "#6f8396"}
+
+def run(cmd):
+    return subprocess.run(cmd, shell=True, capture_output=True, text=True)
+
+def gget(k):
+    r = run("gsettings get org.gnome.desktop.interface %s" % k)
+    return r.stdout.strip().strip("'") if r.returncode == 0 else ""
+
+def accent_choices():
+    r = run("gsettings range org.gnome.desktop.interface accent-color")
+    if r.returncode != 0:
+        return []
+    return re.findall(r"'([a-z]+)'", r.stdout)
+
+class Tema(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Tema Mağazası")
+        self.set_default_size(720, 540)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        root.set_margin_top(16); root.set_margin_bottom(16)
+        root.set_margin_start(16); root.set_margin_end(16)
+        self.add(root)
+        t1 = Gtk.Label()
+        t1.set_markup("<b>Vurgu Rengi</b>")
+        t1.set_halign(Gtk.Align.START)
+        root.pack_start(t1, False, False, 0)
+        flow = Gtk.FlowBox()
+        flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        flow.set_max_children_per_line(9)
+        root.pack_start(flow, False, False, 0)
+        cur = gget("accent-color")
+        names = accent_choices()
+        if not names:
+            root.pack_start(Gtk.Label(label="Bu GNOME sürümünde vurgu rengi yok."), False, False, 0)
+        for n in names:
+            b = Gtk.ToggleButton()
+            lab = Gtk.Label()
+            lab.set_markup('<span fgcolor="%s">\u25cf</span> %s' %
+                           (KNOWN_HEX.get(n, "#888888"), n.capitalize()))
+            b.add(lab)
+            b.set_active(n == cur)
+            b.connect("toggled", self._accent, n)
+            flow.add(b)
+        t2 = Gtk.Label()
+        t2.set_markup("<b>Duvar Kağıdı</b>")
+        t2.set_halign(Gtk.Align.START)
+        root.pack_start(t2, False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_min_content_height(180)
+        wflow = Gtk.FlowBox()
+        wflow.set_selection_mode(Gtk.SelectionMode.NONE)
+        wflow.set_max_children_per_line(4)
+        scroll.add(wflow)
+        root.pack_start(scroll, True, True, 0)
+        files = sorted(glob.glob(WALL_DIR + "/*.png") + glob.glob(WALL_DIR + "/*.jpg"))
+        if not files:
+            wflow.add(Gtk.Label(label="Duvar kağıdı bulunamadı."))
+        for f in files:
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(f, 160, 90, True)
+                b = Gtk.Button()
+                b.set_tooltip_text(os.path.basename(f))
+                b.add(Gtk.Image.new_from_pixbuf(pix))
+                b.connect("clicked", self._wall, f)
+                wflow.add(b)
+            except Exception:
+                continue
+        t3 = Gtk.Label()
+        t3.set_markup("<b>Görünüm</b>")
+        t3.set_halign(Gtk.Align.START)
+        root.pack_start(t3, False, False, 0)
+        hrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        root.pack_start(hrow, False, False, 0)
+        scheme = gget("color-scheme")
+        self.b_dark = Gtk.RadioButton.new_with_label_from_widget(None, "Koyu")
+        self.b_light = Gtk.RadioButton.new_with_label_from_widget(self.b_dark, "Açık")
+        if scheme == "prefer-dark":
+            self.b_dark.set_active(True)
+        else:
+            self.b_light.set_active(True)
+        self.b_dark.connect("toggled", self._scheme, "prefer-dark")
+        self.b_light.connect("toggled", self._scheme, "default")
+        hrow.pack_start(self.b_dark, False, False, 0)
+        hrow.pack_start(self.b_light, False, False, 0)
+        self.status = Gtk.Label(label="")
+        root.pack_start(self.status, False, False, 0)
+        self.connect("destroy", Gtk.main_quit)
+        self.show_all()
+
+    def _accent(self, b, n):
+        if not b.get_active():
+            return
+        r = run("gsettings set org.gnome.desktop.interface accent-color '%s'" % n)
+        self.status.set_text("Vurgu: %s" % n if r.returncode == 0 else "Ayarlanamadı.")
+
+    def _wall(self, b, f):
+        uri = "file://%s" % f
+        ok1 = run("gsettings set org.gnome.desktop.background picture-uri '%s'" % uri).returncode == 0
+        ok2 = run("gsettings set org.gnome.desktop.background picture-uri-dark '%s'" % uri).returncode == 0
+        if ok1 or ok2:
+            try:
+                pathlib.Path(os.path.expanduser("~/.config/0xos-wall-done")).touch()
+            except Exception:
+                pass
+            self.status.set_text("Duvar kağıdı uygulandı.")
+        else:
+            self.status.set_text("Ayarlanamadı.")
+
+    def _scheme(self, b, val):
+        if not b.get_active():
+            return
+        r = run("gsettings set org.gnome.desktop.interface color-scheme '%s'" % val)
+        self.status.set_text("Görünüm: %s" % ("Koyu" if val == "prefer-dark" else "Açık") if r.returncode == 0 else "Ayarlanamadı.")
+
+def main():
+    Tema()
+    Gtk.main()
+
+if __name__ == "__main__":
+    main()

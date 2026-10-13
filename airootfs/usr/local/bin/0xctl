@@ -1,0 +1,13 @@
+﻿#!/usr/bin/env bash
+# 0xctl - tek kumanda
+c=$1
+shift
+if [ "$c" = "update" ]; then
+  exec /usr/local/bin/0xpm guncelle
+elif [ "$c" = "opsec" ]; then
+  exec /usr/local/bin/0xopsec "$@"
+elif [ "$c" = "perf" ]; then
+  free -h
+else
+  echo "0xctl update opsec perf"
+fi

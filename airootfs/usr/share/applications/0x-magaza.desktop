@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Uygulama Mağazası
+Comment=0xOS uygulama kataloğu
+Exec=/usr/local/bin/0x-setup-gtk
+Icon=software-center
+Terminal=false
+Type=Application
+Categories=System;Settings;
+StartupNotify=true

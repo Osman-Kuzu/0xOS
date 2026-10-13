@@ -1,0 +1,7 @@
+﻿[Desktop Entry]
+Type=Application
+Name=Ayarlar
+Comment=0xOS full customization (GNOME duzeninde hub)
+Exec=python3 /usr/local/bin/0x-settings-hub
+Icon=/usr/share/0xOS/logo.png
+Categories=Settings;

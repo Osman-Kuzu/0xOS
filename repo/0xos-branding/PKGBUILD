@@ -1,0 +1,27 @@
+# 0xOS deposu: logo, duvar kagitlari, arka plan tanimlari
+# kaynaklar paylasim klasorunden alinir (tek dogruluk kaynagi): REPO_SRC=/media/sf_0xOS
+pkgname=0xos-branding
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS logosu, duvar kagitlari ve arka plan tanimlari"
+arch=('any')
+license=('CC0')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  S="${REPO_SRC:-/media/sf_0xOS}"
+  install -Dm644 "$S/assets/logo.png" "$pkgdir/usr/share/0xOS/logo.png"
+  install -Dm644 "$S/assets/world-map.jpg" "$pkgdir/usr/share/0xOS/world-map.jpg"
+  install -Dm644 "$S/assets/logo.png" "$pkgdir/usr/share/pixmaps/0xOS.png"
+  for w in wall-dark wall-blue wall-black; do
+    install -Dm644 "$S/assets/$w.png" "$pkgdir/usr/share/backgrounds/0xOS/$w.png"
+  done
+  for w in wall-doga-orman wall-doga-sahil wall-doga-dag; do
+    install -Dm644 "$S/assets/$w.jpg" "$pkgdir/usr/share/backgrounds/0xOS/$w.jpg"
+  done
+  install -Dm644 "$S/assets/wall-doga-orman.jpg" "$pkgdir/usr/share/0xOS/wallpaper.png"
+  install -Dm644 "$A/usr/share/gnome-background-properties/0xOS.xml" \
+    "$pkgdir/usr/share/gnome-background-properties/0xOS.xml"
+}

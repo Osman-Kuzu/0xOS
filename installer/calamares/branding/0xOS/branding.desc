@@ -1,0 +1,11 @@
+﻿# branding placeholder — sen logo.svg verince buraya kopyalanacak
+# beklenen: assets/logo.svg -> /usr/share/0xOS/logo.svg + calamares splash
+name: 0xOS
+productName: 0xOS
+version: 0.1-Fatih
+shortVersion: 0.1
+bootloaderEntryName: 0xOS
+productUrl: https://0xos.local
+welcomeStyleCalamares: true
+windowWidth: 1280
+windowHeight: 800

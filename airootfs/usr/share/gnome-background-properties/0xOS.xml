@@ -1,0 +1,40 @@
+﻿<?xml version="1.0"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper>
+    <name>0xOS Orman</name>
+    <filename>/usr/share/backgrounds/0xOS/wall-doga-orman.jpg</filename>
+    <options>scaled</options>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper>
+    <name>0xOS Sahil</name>
+    <filename>/usr/share/backgrounds/0xOS/wall-doga-sahil.jpg</filename>
+    <options>scaled</options>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper>
+    <name>0xOS Dag</name>
+    <filename>/usr/share/backgrounds/0xOS/wall-doga-dag.jpg</filename>
+    <options>scaled</options>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper>
+    <name>0xOS Koyu</name>
+    <filename>/usr/share/backgrounds/0xOS/wall-dark.png</filename>
+    <options>scaled</options>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper>
+    <name>0xOS Mavi</name>
+    <filename>/usr/share/backgrounds/0xOS/wall-blue.png</filename>
+    <options>scaled</options>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper>
+    <name>0xOS Siyah</name>
+    <filename>/usr/share/backgrounds/0xOS/wall-black.png</filename>
+    <options>scaled</options>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+</wallpapers>

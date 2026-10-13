@@ -1,0 +1,7 @@
+﻿[Desktop Entry]
+Type=Application
+Name=Beyaz Tahta
+Comment=Xournal++ tam ekran
+Exec=xournalpp --fullscreen
+Icon=xournalpp
+Categories=Education;

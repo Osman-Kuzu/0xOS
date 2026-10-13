@@ -1,0 +1,21 @@
+# 0xOS deposu: paket yoneticisi (C + libalpm, Turkce)
+# NOT: /usr/bin'e kurulur. ISO'da airootfs dosya kopyasiyla CAKISIR;
+# v15'te airootfs/usr/local/bin/0xpm kopyasi KALDIRILIP bu paket gececek.
+pkgname=0xpm
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS package manager (C + libalpm, bilingual)"
+arch=('x86_64')
+license=('CC0')
+depends=('pacman')
+makedepends=('gcc')
+source=('0xpm.c' 'Makefile')
+sha256sums=('SKIP' 'SKIP')
+
+build() {
+  make -C "$srcdir"
+}
+
+package() {
+  make -C "$srcdir" DESTDIR="$pkgdir" PREFIX=/usr install
+}

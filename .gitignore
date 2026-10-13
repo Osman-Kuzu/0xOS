@@ -1,0 +1,19 @@
+# ISO ciktiari (3GB+ - asla commitleme, Release asset olur)
+*.iso
+# derleme artigi (Builder diskinde yeniden uretilir)
+0xprofile/
+0xwork/
+0xOS-tmp/
+0xrepo-build/
+0xrepo-local/
+repo/out/
+# log + onbellek
+__pycache__/
+*.pyc
+*.log
+*.done
+# editor/OS curufu
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

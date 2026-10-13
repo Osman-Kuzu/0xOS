@@ -1,0 +1,58 @@
+{
+  "version": "0.3",
+  "note": "icon: looked up in the GTK icon theme first (e.g. firefox), then as file path, then generic icon. desc: en_desc preferred, tr_desc fallback.",
+  "categories": [
+    {
+      "id": "browser",
+      "tr": "Web Tarayici",
+      "en": "Web Browser",
+      "icon": "applications-internet",
+      "apps": [
+        {"id": "firefox", "name": "Firefox", "pkg": "firefox", "tr_desc": "Gizlilik dostu, MEB uyumlu", "en_desc": "Privacy-friendly, school-compatible", "icon": "firefox"},
+        {"id": "librewolf", "name": "LibreWolf", "pkg": "librewolf-bin", "aur": true, "tr_desc": "Firefox + telemetry yok", "en_desc": "Firefox without telemetry", "icon": "librewolf"},
+        {"id": "brave", "name": "Brave", "pkg": "brave-bin", "aur": true, "tr_desc": "Chromium + adblock gomulu", "en_desc": "Chromium with built-in adblock", "icon": "brave"},
+        {"id": "chromium", "name": "Chromium", "pkg": "chromium", "tr_desc": "EBA/Zoom en uyumlu", "en_desc": "Best EBA/Zoom compatibility", "icon": "chromium"}
+      ]
+    },
+    {
+      "id": "edu",
+      "tr": "Egitim",
+      "en": "Education",
+      "icon": "applications-education",
+      "apps": [
+        {"id": "xournalpp", "name": "Xournal++", "pkg": "xournalpp", "tr_desc": "Kalem/parmak beyaz tahta", "en_desc": "Pen/finger whiteboard", "icon": "xournalpp"},
+        {"id": "lorien", "name": "Lorien", "pkg": "lorien-bin", "aur": true, "tr_desc": "Sonsuz canvas, cok hafif", "en_desc": "Infinite canvas, very light", "icon": "lorien"},
+        {"id": "libreoffice", "name": "LibreOffice", "pkg": "libreoffice-still", "tr_desc": "Word/Excel/PPT", "en_desc": "Word/Excel/PPT", "icon": "libreoffice-writer"},
+        {"id": "zoom", "name": "Zoom MEB", "pkg": "zoom", "aur": true, "tr_desc": "Uzaktan ders", "en_desc": "Remote classes", "icon": "zoom"},
+        {"id": "eba", "name": "EBA WebApp", "pkg": "0xeba-webapp", "local": true, "tr_desc": "Chromium kiosk kisayol", "en_desc": "Chromium kiosk shortcut", "icon": "chromium"}
+      ]
+    },
+    {
+      "id": "sec",
+      "tr": "Siber Guvenlik",
+      "en": "Security",
+      "icon": "security-high",
+      "apps": [
+        {"id": "nmap", "name": "Nmap", "pkg": "nmap", "tr_desc": "Ag tarama", "en_desc": "Network scanner", "icon": "nmap"},
+        {"id": "wireshark", "name": "Wireshark", "pkg": "wireshark-qt", "tr_desc": "Paket analiz", "en_desc": "Packet analyzer", "icon": "wireshark"},
+        {"id": "burp", "name": "Burp Suite", "pkg": "burpsuite", "tr_desc": "Web pentest", "en_desc": "Web pentest", "icon": "burpsuite"},
+        {"id": "metasploit", "name": "Metasploit", "pkg": "metasploit", "tr_desc": "Exploit framework", "en_desc": "Exploit framework", "icon": "metasploit"},
+        {"id": "0xsec-full", "name": "0xSec Full (120+ arac)", "pkg": "0xsec-full", "meta": true, "tr_desc": "BlackArch seti, tahtaya kurma - kendi laptopuna", "en_desc": "BlackArch set - not for boards, your own laptop", "icon": "security-high"},
+        {"id": "0xsec-tools", "name": "0xSec Araclari", "pkg": "0xsec-tools", "local": true, "tr_desc": "Kasa + Tor + ag izleme", "en_desc": "Vault + Tor + netwatch", "icon": "security-high"}
+      ]
+    },
+    {
+      "id": "daily",
+      "tr": "Gunluk",
+      "en": "Daily",
+      "icon": "applications-accessories",
+      "apps": [
+        {"id": "vlc", "name": "VLC", "pkg": "vlc", "tr_desc": "Her videoyu acar", "en_desc": "Plays everything", "icon": "vlc"},
+        {"id": "vscode", "name": "VS Code", "pkg": "visual-studio-code-bin", "aur": true, "tr_desc": "Kod editoru", "en_desc": "Code editor", "icon": "visual-studio-code"},
+        {"id": "wine", "name": "Wine", "pkg": "wine", "tr_desc": "Windows .exe calistir", "en_desc": "Run Windows .exe", "icon": "wine"},
+        {"id": "distrobox-pardus", "name": "Pardus Uyumluluk Kutusu", "pkg": "0xpardus-box", "local": true, "tr_desc": ".deb / Pardus app calistir", "en_desc": "Run .deb / Pardus apps", "icon": "computer"},
+        {"id": "tema", "name": "Tema Mağazası", "pkg": "0xos-tema", "local": true, "tr_desc": "Duvar kağıdı, vurgu, görünüm", "en_desc": "Wallpapers, accent, look", "icon": "preferences-desktop-theme"}
+      ]
+    }
+  ]
+}

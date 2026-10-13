@@ -1,0 +1,20 @@
+# 0xOS deposu: GNOME kabuk temasi (hizli ayar dugmesi + gecis animasyonu)
+pkgname=0xos-shell-theme
+pkgver=17
+pkgrel=1
+pkgdesc="0xOS GNOME kabuk temasi"
+arch=('any')
+license=('CC0')
+depends=('gnome-shell')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  install -Dm644 "$A/usr/share/gnome-shell/extensions/0xos-theme@0xos/extension.js" \
+    "$pkgdir/usr/share/gnome-shell/extensions/0xos-theme@0xos/extension.js"
+  install -Dm644 "$A/usr/share/gnome-shell/extensions/0xos-theme@0xos/metadata.json" \
+    "$pkgdir/usr/share/gnome-shell/extensions/0xos-theme@0xos/metadata.json"
+  install -Dm644 "$A/usr/share/gnome-shell/extensions/0xos-theme@0xos/stylesheet.css" \
+    "$pkgdir/usr/share/gnome-shell/extensions/0xos-theme@0xos/stylesheet.css"
+}

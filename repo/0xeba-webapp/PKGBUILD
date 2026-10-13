@@ -1,0 +1,14 @@
+# 0xOS deposu: EBA web uygulamasi (katalog: 0xeba-webapp)
+pkgname=0xeba-webapp
+pkgver=17
+pkgrel=1
+pkgdesc="EBA kiosk kisayolu"
+arch=('any')
+license=('CC0')
+optdepends=('chromium: kiosk calistirmak icin')
+source=('eba-webapp.desktop')
+sha256sums=('SKIP')
+
+package() {
+  install -Dm644 "$srcdir/eba-webapp.desktop" "$pkgdir/usr/share/applications/eba-webapp.desktop"
+}

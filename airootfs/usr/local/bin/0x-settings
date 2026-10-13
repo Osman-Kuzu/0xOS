@@ -1,0 +1,22 @@
+﻿#!/usr/bin/env python3
+# 0x-settings - full customization paneli
+import os, subprocess
+print("0xOS Ayarlar v0.1")
+print("1) Efekt: low/mid/high (su an: " + open("/etc/0xOS/tier").read().strip() + ")" if os.path.exists("/etc/0xOS/tier") else "1) Efekt")
+print("2) Cihaz: board/pc")
+print("3) OPSEC on/off")
+print("4) Klavye trf/trq/en")
+n = input("Sec: ")
+if n == "1":
+    v = input("tier [low/mid/high]: ")
+    open("/etc/0xOS/tier","w").write(v)
+    print("uygulandi, cikis/giris yap")
+elif n == "2":
+    v = input("device [board/pc]: ")
+    open("/etc/0xOS/device","w").write(v)
+elif n == "3":
+    v = input("opsec [on/off]: ")
+    subprocess.run(["/usr/local/bin/0xopsec", v])
+elif n == "4":
+    v = input("klavye [trf/trq/en]: ")
+    subprocess.run(["localectl","set-keymap","tr" if v!="en" else "us"])

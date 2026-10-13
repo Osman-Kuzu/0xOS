@@ -1,0 +1,13 @@
+﻿# 0xSec layer — NOT in default ISO, install via: sudo 0xctl sec-install
+# BlackArch küçük alt küme, ISO şişmesin diye ayrı tutuyoruz
+nmap
+wireshark-qt
+burpsuite
+metasploit
+hydra
+john
+hashcat
+sqlmap
+netcat
+tcpdump
+aircrack-ng

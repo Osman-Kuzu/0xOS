@@ -1,0 +1,63 @@
+﻿# 0xOS base packages — Arch stabilized for old boards
+linux-lts
+linux-firmware
+intel-ucode
+amd-ucode
+base
+grub
+efibootmgr
+btrfs-progs
+snapper
+snap-pac
+networkmanager
+linux-lts-headers
+zram-generator
+pipewire
+pipewire-pulse
+wireplumber
+libinput
+touchegg
+# wayland touch stack — tablet-like, less RAM
+labwc
+wofi
+kanshi
+mako
+foot
+# classroom
+xournalpp
+chromium
+evince
+okular
+# tr/meb
+ttf-dejavu
+noto-fonts
+# daily
+libreoffice-still
+thunar
+gvfs
+cups
+arch-install-scripts
+
+# --- 0xDesktop normal kullanici katmani (v0.2) ---
+swaybg
+greetd
+network-manager-applet
+polkit-gnome
+mako
+kanshi
+ttf-jetbrains-mono
+
+python-gobject
+gtk3
+
+
+# 0xOS frontend v1 - instant search + bar
+waybar
+plocate
+fd
+squeekboard
+wl-clipboard
+grim
+slurp
+fsearch
+nwg-look

@@ -1,0 +1,15 @@
+# 0xOS deposu: Pardus uyumluluk kutusu
+pkgname=0xpardus-box
+pkgver=17
+pkgrel=1
+pkgdesc="Pardus/.deb uygulama calistirma kutusu"
+arch=('any')
+license=('CC0')
+depends=('bash')
+source=()
+sha256sums=()
+
+package() {
+  A="${REPO_SRC:-/media/sf_0xOS}/airootfs"
+  install -Dm755 "$A/usr/local/bin/0xpardus-box" "$pkgdir/usr/local/bin/0xpardus-box"
+}

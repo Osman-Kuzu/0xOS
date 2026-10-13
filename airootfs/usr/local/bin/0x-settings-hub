@@ -1,0 +1,37 @@
+﻿#!/usr/bin/env python3
+# 0x-settings-hub - GNOME Ayarlar duzeninde hub, 0x paneller gomulu
+import subprocess
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    HAS = True
+except Exception:
+    HAS = False
+ITEMS = [("WiFi", "nm-connection-editor"), ("Bluetooth", "blueman-manager"), ("Gorunum", "nwg-look"), ("Ekran", "wdisplays"), ("Ses", "pavucontrol"), ("Klavye", "localectl"), ("Cihaz Tahta/PC", "0x-device"), ("OPSEC", "0x-opsec"), ("Efekt", "0x-tier"), ("Guncelle", "0x-update")]
+def run(tool):
+    table = {"0x-device": ["bash","/usr/local/bin/0x-device-choose"], "0x-opsec": ["bash","/usr/local/bin/0xopsec","status"], "0x-tier": ["cat","/etc/0xOS/tier"], "0x-update": ["bash","/usr/local/bin/0xpm","guncelle"]}
+    subprocess.Popen(table.get(tool, [tool]))
+if not HAS:
+    print("0x Ayarlar:")
+    [print(i+1, t) for i,(t,c) in enumerate(ITEMS)]
+else:
+    w = Gtk.Window(title="Ayarlar - 0xOS")
+    w.set_default_size(900, 600)
+    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+    side = Gtk.ListBox()
+    stack = Gtk.Stack()
+    for name, cmd in ITEMS:
+        r = Gtk.ListBoxRow()
+        r.add(Gtk.Label(label=name))
+        r.cmd = cmd
+        side.add(r)
+    def go(sb, row):
+        run(row.cmd)
+    side.connect("row-activated", go)
+    box.pack_start(side, False, False, 0)
+    box.pack_start(Gtk.Label(label="Sagda onizleme, tikla ac. GNOME Ayarlar yukluysa altta buton."), True, True, 0)
+    w.add(box)
+    w.connect("destroy", Gtk.main_quit)
+    w.show_all()
+    Gtk.main()

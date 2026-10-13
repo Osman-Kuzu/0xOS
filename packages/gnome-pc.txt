@@ -1,0 +1,10 @@
+﻿# 0xOS PC stack - Ubuntu bar + setup (SADECE Normal PC, tahtaya kurma)
+# kurulum: 0xpm kur $(cat packages/gnome-pc.txt)
+gnome-shell
+gdm
+gnome-initial-setup
+gnome-control-center
+gnome-terminal
+nautilus
+yaru-gtk-theme
+yaru-icon-theme

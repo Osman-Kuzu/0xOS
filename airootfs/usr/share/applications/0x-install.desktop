@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=0xOS Kur
+Name[en]=Install 0xOS
+GenericName=Sistem Kurulumu
+Comment=0xOS'u bu bilgisayara kur
+Exec=/usr/local/bin/0x-kurulum
+Icon=drive-harddisk
+Terminal=false
+Type=Application
+Categories=System;Settings;
+StartupNotify=true

@@ -1,0 +1,16 @@
+﻿#!/usr/bin/env bash
+# 0xdesktop — normal kullanıcı masaüstü
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM=wayland
+export XDG_CURRENT_DESKTOP=labwc-0xdesktop
+# duvar kağıdı: logo ortalı karanlık zemin
+swaybg -i /usr/share/0xOS/wallpaper.png -m fill 2>/dev/null &
+# top bar + dock
+waybar -c ~/.config/waybar-config.json -s ~/.config/waybar-style.css &
+mako &
+kanshi &
+/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
+nm-applet --indicator &
+exec labwc -C ~/.config/labwc/0xdesktop-rc.xml
+
+

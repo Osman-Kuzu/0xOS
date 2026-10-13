@@ -1,0 +1,3 @@
+﻿#!/usr/bin/env bash
+# 0xeba — EBA kiosk, tahta dokunmatik tam ekran
+exec chromium --app=https://www.eba.gov.tr --user-data-dir=$HOME/.config/0xeba --enable-features=TouchpadOverscrollHistoryNavigation --touch-events=enabled "$@"

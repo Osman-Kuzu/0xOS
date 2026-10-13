@@ -1,0 +1,15 @@
+xournalpp
+evince
+libreoffice-still
+vlc
+touchegg
+onboard
+chromium
+firefox
+wine
+wine-mono
+wine-gecko
+winetricks
+evtest
+intel-ucode
+amd-ucode

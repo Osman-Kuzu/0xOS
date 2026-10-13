@@ -1,0 +1,55 @@
+﻿{
+  "version": "0.1",
+  "note": "logo.png/svg koy: apps/icons/<id>.svg — sen logo hazırlarken biz placeholder kullanıyoruz. assets/logo.svg bekliyoruz.",
+  "categories": [
+    {
+      "id": "browser",
+      "tr": "Web Tarayici",
+      "en": "Web Browser",
+      "icon": "apps/icons/browser.svg",
+      "apps": [
+        {"id": "firefox", "name": "Firefox", "pkg": "firefox", "tr_desc": "Gizlilik dostu, MEB uyumlu", "icon": "apps/icons/firefox.svg"},
+        {"id": "librewolf", "name": "LibreWolf", "pkg": "librewolf-bin", "aur": true, "tr_desc": "Firefox + telemetry yok", "icon": "apps/icons/librewolf.svg"},
+        {"id": "brave", "name": "Brave", "pkg": "brave-bin", "aur": true, "tr_desc": "Chromium + adblock gomulu", "icon": "apps/icons/brave.svg"},
+        {"id": "chromium", "name": "Chromium", "pkg": "chromium", "tr_desc": "EBA/Zoom en uyumlu", "icon": "apps/icons/chromium.svg"}
+      ]
+    },
+    {
+      "id": "edu",
+      "tr": "Egitim",
+      "en": "Education",
+      "icon": "apps/icons/edu.svg",
+      "apps": [
+        {"id": "xournalpp", "name": "Xournal++", "pkg": "xournalpp", "tr_desc": "Kalem/parmak beyaz tahta", "icon": "apps/icons/xournalpp.svg"},
+        {"id": "lorien", "name": "Lorien", "pkg": "lorien-bin", "aur": true, "tr_desc": "Sonsuz canvas, cok hafif", "icon": "apps/icons/lorien.svg"},
+        {"id": "libreoffice", "name": "LibreOffice", "pkg": "libreoffice-still", "tr_desc": "Word/Excel/PPT", "icon": "apps/icons/libreoffice.svg"},
+        {"id": "zoom", "name": "Zoom MEB", "pkg": "zoom", "aur": true, "tr_desc": "Uzaktan ders", "icon": "apps/icons/zoom.svg"},
+        {"id": "eba", "name": "EBA WebApp", "pkg": "0xeba-webapp", "local": true, "tr_desc": "Chromium kiosk kisayol", "icon": "apps/icons/eba.svg"}
+      ]
+    },
+    {
+      "id": "sec",
+      "tr": "Siber Guvenlik",
+      "en": "Security",
+      "icon": "apps/icons/sec.svg",
+      "apps": [
+        {"id": "nmap", "name": "Nmap", "pkg": "nmap", "tr_desc": "Ag tarama", "icon": "apps/icons/nmap.svg"},
+        {"id": "wireshark", "name": "Wireshark", "pkg": "wireshark-qt", "tr_desc": "Paket analiz", "icon": "apps/icons/wireshark.svg"},
+        {"id": "burp", "name": "Burp Suite", "pkg": "burpsuite", "tr_desc": "Web pentest", "icon": "apps/icons/burp.svg"},
+        {"id": "metasploit", "name": "Metasploit", "pkg": "metasploit", "tr_desc": "Exploit framework", "icon": "apps/icons/metasploit.svg"},
+        {"id": "0xsec-full", "name": "0xSec Full (120+ arac)", "pkg": "0xsec-full", "meta": true, "tr_desc": "BlackArch seti, tahtaya kurma - kendi laptopuna", "icon": "apps/icons/0xsec.svg"}
+      ]
+    },
+    {
+      "id": "daily",
+      "tr": "Gunluk",
+      "en": "Daily",
+      "icon": "apps/icons/daily.svg",
+      "apps": [
+        {"id": "vlc", "name": "VLC", "pkg": "vlc", "tr_desc": "Her videoyu acar", "icon": "apps/icons/vlc.svg"},
+        {"id": "vscode", "name": "VS Code", "pkg": "visual-studio-code-bin", "aur": true, "tr_desc": "Kod editörü", "icon": "apps/icons/vscode.svg"},
+        {"id": "distrobox-pardus", "name": "Pardus Uyumluluk Kutusu", "pkg": "0xpardus-box", "local": true, "tr_desc": ".deb / Pardus app calistir", "icon": "apps/icons/pardus.svg"}
+      ]
+    }
+  ]
+}

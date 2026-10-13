@@ -1,0 +1,1 @@
+{"policies": {"DisableTelemetry": true, "DisableFirefoxStudies": true, "EnableTrackingProtection": {"value": true, "locked": true, "cryptomining": true, "fingerprinting": true}, "DNSOverHTTPS": {"enabled": true, "providerURL": "https://dns.quad9.net/dns-query"}, "Homepage": {"url": "about:home", "locked": false}}}

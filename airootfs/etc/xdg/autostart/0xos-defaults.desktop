@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=0xOS Defaults
+Comment=0xOS GNOME varsayilan tema/ikon/dock ayarlari
+Exec=/usr/local/bin/0xos-defaults
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=GNOME;

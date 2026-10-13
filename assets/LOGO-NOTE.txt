@@ -1,0 +1,14 @@
+﻿# LOGO — kullanıcı bu resmi verdi (kırmızı neon halka + beyaz Arch A + ay-yıldız + bozkurt)
+# Kaynak: chat upload 2026-10-07
+# Beklenen dosyalar:
+#   assets/logo.png (orijinal, transparan)
+#   airootfs/usr/share/0xOS/logo.png (kurulu sistemde)
+#   airootfs/usr/share/0xOS/logo.svg (vektör istenirse sonradan)
+# Renk paleti (logodan):
+#   bg #0a0a0c, red #e30613 / #ff1a2b, white #f2f2f4, grey #8a8f98
+# Tema: karanlık + kırmızı vurgu
+Bu dosyayı elle kopyala:
+  0xOS/assets/logo.png
+Build sonrası ISO’da:
+  /usr/share/0xOS/logo.png
+  /usr/share/pixmaps/0xOS.png (sddm/calamares ikonu)

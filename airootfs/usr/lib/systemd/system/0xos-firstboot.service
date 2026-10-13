@@ -1,0 +1,14 @@
+[Unit]
+Description=0xOS ilk acilis kuyrugu (wizard secimlerini kur)
+ConditionPathExists=/etc/0xOS/pending-apps
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/0x-firstboot
+ExecStartPost=/bin/systemctl disable 0xos-firstboot.service
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,928 @@
+#!/usr/bin/env python3
+# 0x-kurulum - Ubuntu tarzi 0xOS kurulum sihirbazi
+# Dil -> Klavye -> Internet -> Surum -> Uygulamalar -> Suruculer -> Saat -> Ozet/Kur
+import os, re, shlex, subprocess, threading, pathlib
+import gi
+try:
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
+    HAS_GTK = True
+except Exception:
+    HAS_GTK = False
+
+LOGO_PATHS = ["/usr/share/0xOS/logo.png", "./0xOS/assets/logo.png"]
+MAP_PATHS = ["/usr/share/0xOS/world-map.jpg", "./0xOS/assets/world-map.jpg"]
+PENDING = "/etc/0xOS/pending-apps"
+EDITION_FILE = "/etc/0xOS/edition"
+CATALOG_PATHS = ["/etc/0xOS/catalog.json", "./apps/catalog.json"]
+_CATALOG = None
+
+def load_catalog():
+    global _CATALOG
+    if _CATALOG is not None:
+        return _CATALOG
+    import json
+    for p in CATALOG_PATHS:
+        try:
+            with open(p, encoding="utf-8") as f:
+                _CATALOG = json.load(f)
+                return _CATALOG
+        except Exception:
+            continue
+    _CATALOG = {"categories": []}
+    return _CATALOG
+
+def catalog_flags():
+    out = {}
+    try:
+        for c in load_catalog().get("categories", []):
+            for a in c.get("apps", []):
+                if a.get("pkg"):
+                    out[a["pkg"]] = a
+    except Exception:
+        pass
+    return out
+
+ED_TAHTA = ["xournalpp", "evince", "libreoffice-still", "vlc", "touchegg", "onboard", "chromium", "firefox", "wine", "wine-mono", "wine-gecko", "winetricks"]
+ED_NORMAL = ["firefox", "thunderbird", "libreoffice-still", "vlc", "cups", "system-config-printer", "gimp", "audacity", "gnome-mahjongg", "gnome-mines", "gnome-software"]
+ED_SIBER = ["nmap", "wireshark-qt", "tcpdump", "aircrack-ng", "hydra", "john", "hashcat", "sqlmap", "nikto", "gobuster", "tor", "torsocks", "bind", "whois", "openbsd-netcat", "git", "base-devel", "neovim", "tmux", "btop", "htop", "0xsec-tools", "iptables", "cryptsetup"]
+EDITIONS = [
+    ("tahta", "Akilli Tahta", "Ders: beyaz tahta, PDF, EBA, ofis", ED_TAHTA, True),
+    ("normal", "Normal Kullanici", "Gunluk: internet, e-posta, ofis, medya", ED_NORMAL, False),
+    ("siber", "Siber Guvenlik", "Ag/pentest araclari + tor", ED_SIBER, True),
+]
+
+LANGS = [("tr", "Turkce", "tr_TR.UTF-8"), ("en", "English", "en_US.UTF-8"),
+         ("de", "Deutsch", "de_DE.UTF-8"), ("fr", "Francais", "fr_FR.UTF-8"),
+         ("es", "Espanol", "es_ES.UTF-8"), ("it", "Italiano", "it_IT.UTF-8"),
+         ("nl", "Nederlands", "nl_NL.UTF-8"), ("pt", "Portugues", "pt_PT.UTF-8"),
+         ("el", "Ellinika", "el_GR.UTF-8"), ("bg", "Bulgarski", "bg_BG.UTF-8"),
+         ("ru", "Russkiy", "ru_RU.UTF-8"), ("ar", "Arabiya", "ar_SA.UTF-8"),
+         ("fa", "Farsi", "fa_IR.UTF-8"), ("ur", "Urdu", "ur_PK.UTF-8")]
+LOCALES = {c: loc for c, _, loc in LANGS}
+
+def find_first(paths):
+    for p in paths:
+        if os.path.exists(p): return p
+    return None
+
+def run(cmd):
+    print("+", cmd)
+    return subprocess.run(cmd, shell=True, check=False, capture_output=True, text=True)
+
+def sudo(cmd):
+    return run("sudo -n " + cmd)
+
+CSS = b"""
+* { background: transparent; }
+window, dialog, messagedialog, .background { background: #0a0a0c; color: #f2f2f4; }
+headerbar, titlebar { background: #141416; color: #f2f2f4; border-bottom: 2px solid #e30613; }
+headerbar label, headerbar button { color: #f2f2f4; }
+label { color: #f2f2f4; font-size: 17px; }
+label.title { font-size: 30px; font-weight: bold; }
+label.dim-label { color: #9a9aa2; font-size: 14px; }
+label.dot-on { color: #e30613; font-size: 15px; }
+label.dot-off { color: #44444a; font-size: 15px; }
+box, grid, paned { background: #0a0a0c; }
+list { background: #141416; }
+scrolledwindow, viewport, .view { background: #141416; }
+button { background: #1a1a1e; color: #f2f2f4; border: 1px solid #3a3a40; border-radius: 12px; padding: 10px 18px; font-size: 16px; min-height: 42px; }
+button.nav { padding: 8px 20px; min-height: 38px; font-size: 15px; }
+button:hover { border-color: #e30613; }
+button:active, button:checked { background: #e30613; }
+button.suggested-action { background: #e30613; color: white; border-color: #e30613; font-weight: bold; }
+button.card { background: #141416; border: 2px solid #2c2c31; border-radius: 18px; padding: 20px; }
+button.card-on { border-color: #e30613; background: #1d1215; }
+entry { background: #1a1a1e; color: #f2f2f4; border: 1px solid #444; border-radius: 10px; padding: 10px; font-size: 16px; }
+entry selection { background: #e30613; color: white; }
+combobox, comboboxentry { background: #1a1a1e; color: #f2f2f4; }
+check, radio { min-width: 30px; min-height: 30px; }
+check { color: #f2f2f4; }
+frame, .frame { border: 2px solid #333; border-radius: 16px; background: #121214; }
+scrollbar slider { background: #e30613; border-radius: 8px; min-width: 14px; min-height: 40px; }
+separator { background: #2a2a2e; }
+list row { background: #141416; color: #f2f2f4; border-bottom: 1px solid #26262b; padding: 8px; }
+list row:selected { background: #3a0d12; }
+popover, tooltip, .menu { background: #141416; color: #f2f2f4; }
+"""
+
+CSS_LIGHT = b"""
+* { background: transparent; }
+window, dialog, messagedialog, .background { background: #f2f2f4; color: #1a1a1e; }
+headerbar, titlebar { background: #ffffff; color: #1a1a1e; border-bottom: 2px solid #e30613; }
+headerbar label, headerbar button { color: #1a1a1e; }
+label { color: #1a1a1e; font-size: 17px; }
+label.title { font-size: 30px; font-weight: bold; }
+label.dim-label { color: #5e5e66; font-size: 14px; }
+label.dot-on { color: #e30613; font-size: 15px; }
+label.dot-off { color: #b9b9c0; font-size: 15px; }
+box, grid, paned { background: #f2f2f4; }
+list { background: #ffffff; }
+scrolledwindow, viewport, .view { background: #ffffff; }
+button { background: #ffffff; color: #1a1a1e; border: 1px solid #cfcfd6; border-radius: 12px; padding: 10px 18px; font-size: 16px; min-height: 42px; }
+button.nav { padding: 8px 20px; min-height: 38px; font-size: 15px; }
+button:hover { border-color: #e30613; }
+button:active, button:checked { background: #e30613; color: white; }
+button.suggested-action { background: #e30613; color: white; border-color: #e30613; font-weight: bold; }
+button.card { background: #ffffff; border: 2px solid #d8d8de; border-radius: 18px; padding: 20px; }
+button.card-on { border-color: #e30613; background: #fdeef0; }
+entry { background: #ffffff; color: #1a1a1e; border: 1px solid #b9b9c0; border-radius: 10px; padding: 10px; font-size: 16px; }
+entry selection { background: #e30613; color: white; }
+combobox, comboboxentry { background: #ffffff; color: #1a1a1e; }
+check, radio { min-width: 30px; min-height: 30px; }
+frame, .frame { border: 2px solid #d8d8de; border-radius: 16px; background: #ffffff; }
+scrollbar slider { background: #e30613; border-radius: 8px; min-width: 14px; min-height: 40px; }
+separator { background: #d8d8de; }
+list row { background: #ffffff; color: #1a1a1e; border-bottom: 1px solid #e4e4e8; padding: 8px; }
+list row:selected { background: #fbdfe3; }
+popover, tooltip, .menu { background: #ffffff; color: #1a1a1e; }
+"""
+
+class Wizard(Gtk.Window):
+    PAGES = ["dil", "klavye", "internet", "surum", "uygulamalar", "suruculer", "saat", "ozet"]
+    TITLES = {"dil": "Hosgeldin", "klavye": "Klavye Yerlesimi", "internet": "Internet Baglantisi",
+              "surum": "Surum Secimi", "uygulamalar": "Uygulamalar", "suruculer": "Bilgisayari Iyilestir",
+              "saat": "Saat Dilimi", "ozet": "Ozet ve Kurulum"}
+
+    def __init__(self):
+        super().__init__(title="0xOS Kurulum")
+        self.set_default_size(1280, 800)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.dark = True
+        self.css = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.css, 600)
+        self.set_decorated(True)
+        self.maximize()
+        self.idx = 0
+        self.state = {"lang": "tr", "kbd": "trf", "editions": {"tahta", "siber"},
+                      "browser": "firefox", "extras": {"ofis", "medya"}, "apps": set(),
+                      "drivers": True, "codecs": True, "tz": "Europe/Istanbul", "drv_pkgs": []}
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.add(root)
+        head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        head.set_margin_top(14)
+        head.set_margin_start(16); head.set_margin_end(16)
+        self.btn_theme = Gtk.Button(label="☀")
+        self.btn_theme.set_tooltip_text("Acik / koyu tema")
+        self.btn_theme.connect("clicked", self._theme_toggle)
+        head.pack_start(self.btn_theme, False, False, 0)
+        mid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        mid.set_halign(Gtk.Align.CENTER)
+        mid.set_hexpand(True)
+        logo = find_first(LOGO_PATHS)
+        if logo:
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo, 56, 56, True)
+                mid.pack_start(Gtk.Image.new_from_pixbuf(pix), False, False, 0)
+            except Exception: pass
+        t = Gtk.Label()
+        t.set_markup("<span size='20000'><b>0xOS</b></span>")
+        mid.pack_start(t, False, False, 0)
+        head.pack_start(mid, True, True, 0)
+        root.pack_start(head, False, False, 0)
+        self.apply_theme()
+        self.page_title = Gtk.Label()
+        self.page_title.get_style_context().add_class("title")
+        self.page_title.set_halign(Gtk.Align.CENTER)
+        self.page_title.set_margin_top(6); self.page_title.set_margin_bottom(6)
+        root.pack_start(self.page_title, False, False, 0)
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_duration(380)
+        root.pack_start(self.stack, True, True, 0)
+        self.builders = {"dil": self.p_dil, "klavye": self.p_klavye, "internet": self.p_internet,
+                         "surum": self.p_surum, "uygulamalar": self.p_uygulamalar,
+                         "suruculer": self.p_suruculer, "saat": self.p_saat, "ozet": self.p_ozet}
+        for pid in self.PAGES:
+            self.stack.add_named(self.builders[pid](), pid)
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        nav.set_margin_top(10); nav.set_margin_bottom(16)
+        nav.set_margin_start(24); nav.set_margin_end(24)
+        self.btn_back = Gtk.Button(label="< Geri")
+        self.btn_back.get_style_context().add_class("nav")
+        self.btn_back.connect("clicked", self.on_nav, -1)
+        self.dots = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.dots.set_halign(Gtk.Align.CENTER)
+        self.dot_labels = []
+        for _ in self.PAGES:
+            d = Gtk.Label(label="\u25cb")
+            d.get_style_context().add_class("dot-off")
+            self.dots.pack_start(d, False, False, 0)
+            self.dot_labels.append(d)
+        self.btn_next = Gtk.Button(label="Ileri >")
+        self.btn_next.get_style_context().add_class("nav")
+        self.btn_next.get_style_context().add_class("suggested-action")
+        self.btn_next.connect("clicked", self.on_nav, 1)
+        nav.pack_start(self.btn_back, False, False, 0)
+        nav.pack_start(self.dots, True, False, 0)
+        nav.pack_end(self.btn_next, False, False, 0)
+        root.pack_start(nav, False, False, 0)
+        self.show_page(0)
+        self.set_opacity(0.0)
+        GLib.timeout_add(18, self._fade_in)
+
+    def _theme_toggle(self, b):
+        self.dark = not getattr(self, "dark", True)
+        self.apply_theme()
+
+    def apply_theme(self):
+        dark = getattr(self, "dark", True)
+        try:
+            Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", dark)
+        except Exception:
+            pass
+        try:
+            self.css.load_from_data(CSS if dark else CSS_LIGHT)
+        except Exception:
+            pass
+        try:
+            self.btn_theme.set_label("☀" if dark else "☾")
+        except Exception:
+            pass
+
+    def _fade_in(self):
+        o = self.get_opacity() + 0.08
+        if o >= 1.0:
+            self.set_opacity(1.0)
+            return False
+        self.set_opacity(o)
+        return True
+
+    def show_page(self, i):
+        self.idx = max(0, min(len(self.PAGES) - 1, i))
+        pid = self.PAGES[self.idx]
+        self.page_title.set_text(self.TITLES[pid])
+        self.stack.set_visible_child_name(pid)
+        for j, d in enumerate(self.dot_labels):
+            ctx = d.get_style_context()
+            if j == self.idx:
+                d.set_text("\u25cf"); ctx.remove_class("dot-off"); ctx.add_class("dot-on")
+            elif j < self.idx:
+                d.set_text("\u25cf"); ctx.remove_class("dot-on"); ctx.add_class("dot-off")
+            else:
+                d.set_text("\u25cb"); ctx.remove_class("dot-on"); ctx.add_class("dot-off")
+        self.btn_back.set_sensitive(self.idx > 0)
+        self.btn_next.set_label("Bitir" if self.idx == len(self.PAGES) - 1 else "Ileri >")
+        if pid == "suruculer":
+            GLib.idle_add(self.scan_drivers)
+        if pid == "ozet":
+            GLib.idle_add(self.refresh_summary)
+
+    def on_nav(self, btn, direction):
+        nxt = self.idx + direction
+        if nxt >= len(self.PAGES):
+            self._finish()
+            return
+        self.stack.set_transition_type(
+            Gtk.StackTransitionType.SLIDE_LEFT if direction > 0 else Gtk.StackTransitionType.SLIDE_RIGHT)
+        self.show_page(nxt)
+
+    # ---- sayfalar ----
+    def wrap(self, widget):
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        box.set_halign(Gtk.Align.CENTER)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        inner.set_size_request(640, -1)
+        inner.set_margin_top(10)
+        inner.pack_start(widget, False, False, 0)
+        box.pack_start(inner, False, False, 0)
+        return box
+
+    def p_dil(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.pack_start(Gtk.Label(label="Dilini sec:"), False, False, 0)
+        self.c_lang = Gtk.ComboBoxText()
+        for code, name, loc in LANGS:
+            self.c_lang.append_text("%s - %s" % (code, name))
+        self.c_lang.set_active(0)
+        self.c_lang.connect("changed", self._lang_changed)
+        box.pack_start(self.c_lang, False, False, 0)
+        box.pack_start(Gtk.Label(label="0xOS'a hosgeldin. Ileri ile devam et."), False, False, 0)
+        return self.wrap(box)
+
+    def _lang_changed(self, c):
+        t = c.get_active_text() or ""
+        code = t.split(" - ", 1)[0].strip() if " - " in t else "tr"
+        self.state["lang"] = code if code in LOCALES else "tr"
+
+    def p_klavye(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.pack_start(Gtk.Label(label="Klavye yerlesimini sec:"), False, False, 0)
+        self.kbd_btns = {}
+        first = None
+        for key, label in [("trf", "Turkce F"), ("trq", "Turkce Q"), ("us", "English (US)")]:
+            r = Gtk.RadioButton.new_with_label_from_widget(first, label)
+            if first is None: first = r
+            r.connect("toggled", self._kbd_changed, key)
+            box.pack_start(r, False, False, 0)
+            self.kbd_btns[key] = r
+        self.kbd_btns["trf"].set_active(True)
+        self.e_test = Gtk.Entry()
+        self.e_test.set_placeholder_text("Buraya yazarak klavyeni test et")
+        box.pack_start(self.e_test, False, False, 0)
+        b = Gtk.Button(label="Hemen Uygula")
+        b.connect("clicked", self._kbd_apply)
+        box.pack_start(b, False, False, 0)
+        return self.wrap(box)
+
+    def _kbd_changed(self, btn, key):
+        if btn.get_active():
+            self.state["kbd"] = key
+
+    def _kbd_apply(self, b):
+        src = {"trf": "[('xkb', 'tr+f')]", "trq": "[('xkb', 'tr')]", "us": "[('xkb', 'us')]"}[self.state["kbd"]]
+        run("gsettings set org.gnome.desktop.input-sources sources \"%s\"" % src)
+        run("localectl set-x11-keymap %s || true" % {"trf": "tr -variant f", "trq": "tr", "us": "us"}[self.state["kbd"]])
+
+    def p_internet(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.net_status = Gtk.Label(label="Durum: bilinmiyor")
+        box.pack_start(self.net_status, False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_min_content_height(220)
+        self.net_list = Gtk.ListBox()
+        scroll.add(self.net_list)
+        box.pack_start(scroll, True, True, 0)
+        self.e_wpass = Gtk.Entry()
+        self.e_wpass.set_visibility(False)
+        self.e_wpass.set_placeholder_text("WiFi sifresi")
+        box.pack_start(self.e_wpass, False, False, 0)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        b1 = Gtk.Button(label="Tara")
+        b1.connect("clicked", lambda x: self.scan_wifi())
+        b2 = Gtk.Button(label="Baglan")
+        b2.get_style_context().add_class("suggested-action")
+        b2.connect("clicked", self._wifi_connect)
+        row.pack_start(b1, True, True, 0)
+        row.pack_start(b2, True, True, 0)
+        box.pack_start(row, False, False, 0)
+        GLib.idle_add(self.scan_wifi)
+        return self.wrap(box)
+
+    def scan_wifi(self):
+        def work():
+            gstate = run("nmcli -t -f STATE g 2>/dev/null").stdout.strip()
+            devs = run("nmcli -t -f DEVICE,TYPE,STATE dev status 2>/dev/null").stdout
+            has_wifi = ":wifi:" in devs
+            wired = any((":ethernet:" in l or ":bridge:" in l) and l.rstrip().endswith(":connected") for l in devs.splitlines())
+            online = gstate.startswith("connected")
+            out = run("nmcli -t -f SSID,SIGNAL dev wifi list --rescan yes 2>/dev/null").stdout.splitlines()
+            nets = []
+            for line in out:
+                if ":" not in line: continue
+                ssid, sig = line.rsplit(":", 1)
+                ssid = ssid.strip()
+                if ssid and ssid != "--":
+                    nets.append((ssid, sig.strip()))
+            GLib.idle_add(self._wifi_fill, online, wired, has_wifi, nets)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _wifi_fill(self, online, wired, has_wifi, nets):
+        for c in self.net_list.get_children():
+            self.net_list.remove(c)
+        self.wifi_nets = nets
+        if wired:
+            self.net_status.set_text("Durum: kablolu ag aktif")
+        elif nets:
+            self.net_status.set_text("Durum: %d WiFi agi bulundu" % len(nets))
+        elif not has_wifi:
+            self.net_status.set_text("Durum: WiFi aygiti yok (kablolu kullanabilirsin)")
+        elif not online:
+            self.net_status.set_text("Durum: baglanti yok - atlayabilirsin")
+        else:
+            self.net_status.set_text("Durum: bagli")
+        for ssid, sig in nets[:20]:
+            self.net_list.add(Gtk.Label(label="%s   (%s)" % (ssid, sig)))
+        self.net_list.show_all()
+
+    def _wifi_connect(self, b):
+        row = self.net_list.get_selected_row()
+        ssid = None
+        if row is not None:
+            idx = row.get_index()
+            if idx < len(getattr(self, "wifi_nets", [])):
+                ssid = self.wifi_nets[idx][0]
+        if not ssid:
+            self.net_status.set_text("Once listeden bir ag sec")
+            return
+        pw = self.e_wpass.get_text()
+        self.net_status.set_text("Baglaniyor: %s ..." % ssid)
+        def work():
+            if pw:
+                r = run("nmcli dev wifi connect %s password %s || true" % (shlex.quote(ssid), shlex.quote(pw)))
+            else:
+                r = run("nmcli dev wifi connect %s || true" % shlex.quote(ssid))
+            ok = ("successfully" in (r.stdout + r.stderr).lower())
+            GLib.idle_add(self.net_status.set_text, "Baglandi: %s" % ssid if ok else "Baglanamadi - sifreyi kontrol et")
+        threading.Thread(target=work, daemon=True).start()
+
+    def p_surum(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.pack_start(Gtk.Label(label="Hangi surumler kurulsun? (birden fazla secilebilir)"), False, False, 0)
+        self.ed_checks = {}
+        for eid, title, desc, pkgs, default in EDITIONS:
+            f = Gtk.Frame()
+            hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            hb.set_margin_top(10); hb.set_margin_bottom(10)
+            hb.set_margin_start(14); hb.set_margin_end(14)
+            chk = Gtk.CheckButton()
+            chk.set_active(default)
+            chk.connect("toggled", self._ed_toggled, eid)
+            txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            t1 = Gtk.Label()
+            t1.set_markup("<b>%s</b>  (%d paket)" % (title, len(pkgs)))
+            t1.set_halign(Gtk.Align.START)
+            t2 = Gtk.Label(label=desc)
+            t2.set_halign(Gtk.Align.START)
+            t2.get_style_context().add_class("dim-label")
+            txt.pack_start(t1, False, False, 0)
+            txt.pack_start(t2, False, False, 0)
+            hb.pack_start(chk, False, False, 0)
+            hb.pack_start(txt, True, True, 0)
+            f.add(hb)
+            box.pack_start(f, False, False, 0)
+            self.ed_checks[eid] = chk
+        return self.wrap(box)
+
+    def _ed_toggled(self, chk, eid):
+        if chk.get_active():
+            self.state["editions"].add(eid)
+        else:
+            self.state["editions"].discard(eid)
+
+    def p_uygulamalar(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.pack_start(Gtk.Label(label="Varsayilan tarayicin hangisi olsun?"), False, False, 0)
+        self.br_btns = {}
+        first = None
+        for key, label in [("firefox", "Firefox (onerilen)"), ("chromium", "Chromium (EBA/Zoom uyumu)"), ("both", "Ikisi de")]:
+            r = Gtk.RadioButton.new_with_label_from_widget(first, label)
+            if first is None: first = r
+            r.connect("toggled", self._br_changed, key)
+            box.pack_start(r, False, False, 0)
+            self.br_btns[key] = r
+        self.br_btns["firefox"].set_active(True)
+        box.pack_start(Gtk.Label(label="Ekstralar:"), False, False, 0)
+        self.ex_checks = {}
+        for key, label, default in [("ofis", "Ofis (LibreOffice)", True), ("medya", "Medya (VLC)", True), ("oyun", "Oyunlar (satranc+mayin)", False)]:
+            c = Gtk.CheckButton.new_with_label(label)
+            c.set_active(default)
+            c.connect("toggled", self._ex_toggled, key)
+            box.pack_start(c, False, False, 0)
+            self.ex_checks[key] = c
+        box.pack_start(Gtk.Label(label="Programlar (secmeli kurulum):"), False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_min_content_height(240)
+        catbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        scroll.add(catbox)
+        self.app_checks = {}
+        n_apps = 0
+        for c in load_catalog().get("categories", []):
+            if not c.get("apps"):
+                continue
+            f = Gtk.Frame()
+            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            vb.set_margin_top(8); vb.set_margin_bottom(8)
+            vb.set_margin_start(12); vb.set_margin_end(12)
+            head = Gtk.Label()
+            head.set_markup("<b>%s</b>" % (c.get("tr") or c.get("id", "")))
+            head.set_halign(Gtk.Align.START)
+            vb.pack_start(head, False, False, 0)
+            for a in c.get("apps", []):
+                pkg = a.get("pkg")
+                if not pkg:
+                    continue
+                tags = []
+                if a.get("aur"): tags.append("AUR")
+                if a.get("local"): tags.append("0xos")
+                if a.get("meta"): tags.append("set")
+                lbl = "%s  (%s)%s" % (a.get("name", pkg), pkg,
+                                      ("  [%s]" % " ".join(tags)) if tags else "")
+                chk = Gtk.CheckButton.new_with_label(lbl)
+                rec = (not a.get("aur")) and (not a.get("local")) and (not a.get("meta"))
+                chk.set_active(rec)
+                if rec:
+                    self.state["apps"].add(pkg)
+                chk.connect("toggled", self._app_toggled, pkg)
+                vb.pack_start(chk, False, False, 0)
+                self.app_checks[pkg] = chk
+                n_apps += 1
+            f.add(vb)
+            catbox.pack_start(f, False, False, 0)
+        if n_apps == 0:
+            wl = Gtk.Label(label="Program listesi yuklenemedi (katalog yok) - surum secimiyle devam et.")
+            wl.get_style_context().add_class("dim-label")
+            catbox.pack_start(wl, False, False, 0)
+        box.pack_start(scroll, True, True, 0)
+        hint = Gtk.Label(label="AUR etiketliler yay/paru ister, ayri kurulur.")
+        hint.get_style_context().add_class("dim-label")
+        box.pack_start(hint, False, False, 0)
+        return self.wrap(box)
+
+    def _app_toggled(self, chk, pkg):
+        if chk.get_active():
+            self.state["apps"].add(pkg)
+        else:
+            self.state["apps"].discard(pkg)
+
+    def _br_changed(self, btn, key):
+        if btn.get_active():
+            self.state["browser"] = key
+
+    def _ex_toggled(self, chk, key):
+        if chk.get_active():
+            self.state["extras"].add(key)
+        else:
+            self.state["extras"].discard(key)
+
+    def p_suruculer(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.pack_start(Gtk.Label(label="Donanimin otomatik bulundu, uygun suruculer kurulacak:"), False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_min_content_height(200)
+        self.drv_list = Gtk.ListBox()
+        scroll.add(self.drv_list)
+        box.pack_start(scroll, True, True, 0)
+        self.ck_drv = Gtk.CheckButton.new_with_label("Ekran karti / WiFi icin ucuncu parti suruculer")
+        self.ck_drv.set_active(True)
+        self.ck_drv.connect("toggled", lambda c: self.state.update(drivers=c.get_active()))
+        self.ck_codecs = Gtk.CheckButton.new_with_label("Ekstra medya bicimleri (MP3/MP4 vb.)")
+        self.ck_codecs.set_active(True)
+        self.ck_codecs.connect("toggled", lambda c: self.state.update(codecs=c.get_active()))
+        box.pack_start(self.ck_drv, False, False, 0)
+        box.pack_start(self.ck_codecs, False, False, 0)
+        return self.wrap(box)
+
+    def scan_drivers(self):
+        def work():
+            found = []
+            cpu = run("grep -m1 vendor_id /proc/cpuinfo").stdout
+            if "GenuineIntel" in cpu:
+                found.append(("Islemci", "intel-ucode"))
+            elif "AuthenticAMD" in cpu:
+                found.append(("Islemci", "amd-ucode"))
+            pci = run("lspci -nn 2>/dev/null | grep -i -E 'vga|3d|display|network|ethernet|wireless'").stdout
+            low = pci.lower()
+            if "nvidia" in low:
+                found.append(("NVIDIA ekran karti", "nvidia nvidia-utils"))
+            if "intel" in low and ("vga" in low or "display" in low):
+                found.append(("Intel grafik", "vulkan-intel intel-media-driver"))
+            if "amd" in low or "ati" in low:
+                found.append(("AMD grafik", "vulkan-radeon libva-mesa-driver"))
+            virt = run("systemd-detect-virt 2>/dev/null").stdout.strip()
+            if virt == "oracle":
+                found.append(("VirtualBox", "virtualbox-guest-utils"))
+            elif virt and virt != "none":
+                found.append(("Sanal makine (%s)" % virt, "spice-vdagent"))
+            if not found:
+                found.append(("Genel donanim", "mesa"))
+            GLib.idle_add(self._drv_fill, found)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _drv_fill(self, found):
+        for c in self.drv_list.get_children():
+            self.drv_list.remove(c)
+        pkgs = []
+        for title, pkg in found:
+            self.drv_list.add(Gtk.Label(label="%s  ->  %s" % (title, pkg)))
+            pkgs.extend(pkg.split())
+        self.state["drv_pkgs"] = pkgs
+        self.drv_list.show_all()
+
+    # (ad, boylam, enlem, sehir) — serit + imlec icin
+    ZONES = [("Pacific/Honolulu", -157, 21, "Honolulu"), ("America/Anchorage", -149, 61, "Anchorage"),
+             ("America/Los_Angeles", -122, 34, "Los Angeles"), ("America/Denver", -105, 39, "Denver"),
+             ("America/Chicago", -87, 41, "Chicago"), ("America/New_York", -74, 40, "New York"),
+             ("America/Sao_Paulo", -46, -23, "Sao Paulo"), ("Atlantic/Azores", -25, 37, "Azores"),
+             ("Europe/London", 0, 51, "Londra"), ("Europe/Berlin", 13, 52, "Berlin"),
+             ("Europe/Istanbul", 29, 41, "Istanbul"), ("Europe/Moscow", 37, 55, "Moskova"),
+             ("Asia/Dubai", 55, 25, "Dubai"), ("Asia/Karachi", 67, 24, "Karachi"),
+             ("Asia/Dhaka", 90, 23, "Dakka"), ("Asia/Bangkok", 100, 13, "Bangkok"),
+             ("Asia/Singapore", 103, 1, "Singapur"), ("Asia/Shanghai", 121, 31, "Sanghay"),
+             ("Asia/Tokyo", 139, 35, "Tokyo"), ("Australia/Sydney", 151, -33, "Sidney"),
+             ("Pacific/Auckland", 174, -36, "Auckland")]
+    MAP_W, MAP_H = 640, 322
+
+    @staticmethod
+    def lonlat_to_xy(lon, lat, w, h):
+        return (lon + 180.0) / 360.0 * w, (90.0 - lat) / 180.0 * h
+
+    def _zone_index(self, name):
+        names = [z for z, _, _, _ in self.ZONES] + ["UTC"]
+        return names.index(name) if name in names else 0
+
+    def _zone_info(self, name):
+        for z, zlon, zlat, zcity in self.ZONES:
+            if z == name:
+                return zlon, zlat, zcity
+        return 0, 41, name
+
+    def _tz_fields(self, name):
+        _, _, city = self._zone_info(name)
+        self._e_sehir.set_text(city)
+        self._e_tz.set_text(name)
+
+    def p_saat(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        frow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        for baslik, attr in (("Konum", "_e_sehir"), ("Zaman dilimi", "_e_tz")):
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            lb = Gtk.Label(label=baslik)
+            lb.set_halign(Gtk.Align.START)
+            lb.get_style_context().add_class("dim-label")
+            e = Gtk.Entry()
+            e.set_editable(False)
+            e.set_can_focus(False)
+            col.pack_start(lb, False, False, 0)
+            col.pack_start(e, False, False, 0)
+            frow.pack_start(col, True, True, 0)
+            setattr(self, attr, e)
+        box.pack_start(frow, False, False, 0)
+        box.pack_start(Gtk.Label(label="Haritada zaman dilimini sec (tikla):"), False, False, 0)
+        self.map_xy = self.lonlat_to_xy(29, 41, self.MAP_W, self.MAP_H)
+        self.map_pix = None
+        mp = find_first(MAP_PATHS)
+        if mp:
+            try:
+                self.map_pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(mp, self.MAP_W, self.MAP_H, True)
+            except Exception:
+                self.map_pix = None
+        if self.map_pix is not None:
+            area = Gtk.DrawingArea()
+            area.set_size_request(self.MAP_W, self.MAP_H)
+            area.connect("draw", self._map_draw)
+            self._map_area = area
+            eb = Gtk.EventBox()
+            eb.add(area)
+            eb.connect("button-press-event", self._map_click)
+            box.pack_start(eb, False, False, 0)
+        else:
+            box.pack_start(Gtk.Label(label="Harita yok, listeden sec"), False, False, 0)
+        self.map_label = Gtk.Label(label="Secili: Europe/Istanbul")
+        box.pack_start(self.map_label, False, False, 0)
+        self.e_tzara = Gtk.SearchEntry()
+        self.e_tzara.set_placeholder_text("Sehir ara: Istanbul, Berlin...")
+        self.e_tzara.connect("search-changed", self._tz_search)
+        box.pack_start(self.e_tzara, False, False, 0)
+        self.c_tz = Gtk.ComboBoxText()
+        for z, _, _, _ in self.ZONES + [("UTC", 0, 41, "UTC")]:
+            self.c_tz.append_text(z)
+        self.c_tz.set_active(self._zone_index("Europe/Istanbul"))
+        self.c_tz.connect("changed", self._tz_combo_changed)
+        box.pack_start(self.c_tz, False, False, 0)
+        b = Gtk.Button(label="Hemen Uygula")
+        b.connect("clicked", lambda x: sudo("timedatectl set-timezone %s || true" % shlex.quote(self.state["tz"])))
+        box.pack_start(b, False, False, 0)
+        self._tz_fields("Europe/Istanbul")
+        return self.wrap(box)
+
+    def _map_draw(self, area, cr):
+        if self.map_pix is None:
+            return False
+        Gdk.cairo_set_source_pixbuf(cr, self.map_pix, 0, 0)
+        cr.paint()
+        W, H = self.MAP_W, self.MAP_H
+        # secili UTC seridi (kirmizi bant + meridyen)
+        tz = self.state.get("tz", "Europe/Istanbul")
+        zlon, _, _ = self._zone_info(tz)
+        x0, _ = self.lonlat_to_xy(zlon - 7.5, 0, W, H)
+        x1, _ = self.lonlat_to_xy(zlon + 7.5, 0, W, H)
+        cr.set_source_rgba(0.89, 0.02, 0.07, 0.35)
+        cr.rectangle(x0, 0, x1 - x0, H)
+        cr.fill()
+        cr.set_source_rgba(0.89, 0.02, 0.07, 0.9)
+        cr.set_line_width(2.0)
+        xm, _ = self.lonlat_to_xy(zlon, 0, W, H)
+        cr.move_to(xm, 0)
+        cr.line_to(xm, H)
+        cr.stroke()
+        # diger meridyenler + etiket
+        cr.set_line_width(0.8)
+        for utc in range(-12, 13):
+            lon = utc * 15.0
+            if abs(lon - zlon) < 7.5:
+                continue
+            x, _ = self.lonlat_to_xy(lon, 0, W, H)
+            cr.set_source_rgba(1, 1, 1, 0.22)
+            cr.move_to(x, 0)
+            cr.line_to(x, H)
+            cr.stroke()
+            cr.set_source_rgba(1, 1, 1, 0.65)
+            cr.select_font_face("Sans", 0, 0)
+            cr.set_font_size(10)
+            lbl = ("UTC%+d" % utc) if utc else "UTC"
+            te = cr.text_extents(lbl)
+            cr.move_to(x - te.width / 2.0, H - 6)
+            cr.show_text(lbl)
+        # ekvator
+        _, y_eq = self.lonlat_to_xy(0, 0, W, H)
+        cr.set_source_rgba(1, 1, 1, 0.30)
+        cr.set_line_width(1.0)
+        cr.move_to(0, y_eq)
+        cr.line_to(W, y_eq)
+        cr.stroke()
+        # imlec
+        x, y = self.map_xy
+        cr.set_source_rgb(0.89, 0.02, 0.07)
+        cr.arc(x, y, 9, 0, 6.2832)
+        cr.fill()
+        cr.set_source_rgb(1, 1, 1)
+        cr.arc(x, y, 4, 0, 6.2832)
+        cr.fill()
+        return False
+
+    def _tz_search(self, e):
+        q = (e.get_text() or "").strip().lower()
+        self.c_tz.remove_all()
+        shown = []
+        for z, _, _, zcity in self.ZONES + [("UTC", 0, 41, "UTC")]:
+            if (not q) or (q in z.lower()) or (q in zcity.lower()):
+                self.c_tz.append_text(z)
+                shown.append(z)
+        if shown:
+            self.c_tz.set_active(0)
+
+    def _map_click(self, eb, event):
+        lon = event.x / float(self.MAP_W) * 360.0 - 180.0
+        best, bd = self.ZONES[0][0], 999.0
+        for z, zlon, _, _ in self.ZONES:
+            d = abs(lon - zlon)
+            if d < bd:
+                bd, best = d, z
+        self.state["tz"] = best
+        self.c_tz.set_active(self._zone_index(best))
+        zlon, zlat, _ = self._zone_info(best)
+        self.map_xy = self.lonlat_to_xy(zlon, zlat, self.MAP_W, self.MAP_H)
+        self.map_label.set_text("Secili: %s" % best)
+        self._tz_fields(best)
+        eb.get_child().queue_draw()
+        return True
+
+    def _tz_combo_changed(self, c):
+        t = c.get_active_text()
+        if t:
+            self.state["tz"] = t
+            self.map_label.set_text("Secili: %s" % t)
+            zlon, zlat, _ = self._zone_info(t)
+            self.map_xy = self.lonlat_to_xy(zlon, zlat, self.MAP_W, self.MAP_H)
+            self._tz_fields(t)
+            area = getattr(self, "_map_area", None)
+            if area is not None:
+                area.queue_draw()
+
+    def p_ozet(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.sum_label = Gtk.Label(label="")
+        self.sum_label.set_line_wrap(True)
+        box.pack_start(self.sum_label, False, False, 0)
+        self.spinner = Gtk.Spinner()
+        self.spin_label = Gtk.Label(label="")
+        srow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        srow.set_halign(Gtk.Align.CENTER)
+        srow.pack_start(self.spinner, False, False, 0)
+        srow.pack_start(self.spin_label, False, False, 0)
+        box.pack_start(srow, False, False, 0)
+        b1 = Gtk.Button(label="Secilenleri Canli'ya Kur")
+        b1.get_style_context().add_class("suggested-action")
+        b1.connect("clicked", self._apply_live)
+        b2 = Gtk.Button(label="Diske Kur (bolumleme + kopyalama)")
+        b2.connect("clicked", self._install_disk)
+        box.pack_start(b1, False, False, 0)
+        box.pack_start(b2, False, False, 0)
+        return self.wrap(box)
+
+    def compute_pkgs(self):
+        pkgs = []
+        for eid, title, desc, plist, default in EDITIONS:
+            if eid in self.state["editions"]:
+                pkgs.extend(plist)
+        br = self.state["browser"]
+        if br in ("firefox", "both") and "firefox" not in pkgs:
+            pkgs.append("firefox")
+        if br in ("chromium", "both") and "chromium" not in pkgs:
+            pkgs.append("chromium")
+        if "ofis" in self.state["extras"] and "libreoffice-still" not in pkgs:
+            pkgs.append("libreoffice-still")
+        if "medya" in self.state["extras"] and "vlc" not in pkgs:
+            pkgs.append("vlc")
+        if "oyun" in self.state["extras"]:
+            pkgs.extend(["gnome-mahjongg", "gnome-mines"])
+        pkgs.extend(sorted(self.state.get("apps", set())))
+        if self.state["drivers"]:
+            pkgs.extend(self.state.get("drv_pkgs", []))
+        if self.state["codecs"]:
+            pkgs.extend(["gst-plugins-bad", "gst-plugins-ugly", "gst-libav"])
+        seen, out = set(), []
+        for p in pkgs:
+            if p not in seen:
+                seen.add(p)
+                out.append(p)
+        return out
+
+    def refresh_summary(self):
+        pkgs = self.compute_pkgs()
+        ed_names = {"tahta": "Akilli Tahta", "normal": "Normal", "siber": "Siber Guvenlik"}
+        ed = ", ".join(ed_names[e] for e in ["tahta", "normal", "siber"] if e in self.state["editions"]) or "yok"
+        self.sum_label.set_text(
+            "Dil: %s   Klavye: %s   Saat: %s\nSurumler: %s\nSecili program: %d\nToplam %d paket kurulacak." %
+            (self.state["lang"], self.state["kbd"], self.state["tz"], ed,
+             len(self.state.get("apps", ())), len(pkgs)))
+
+    def _apply_live(self, b):
+        pkgs = self.compute_pkgs()
+        try:
+            pathlib.Path(PENDING).parent.mkdir(parents=True, exist_ok=True)
+        except Exception: pass
+        self.spinner.start()
+        self.spin_label.set_text("Paket listesi güncelleniyor...")
+        def work():
+            # DB esitleme: live'da ilk acilista DB bos olur, -Si hepsini
+            # "yok" sanir. Cevrimdisiyken sessizce basarisiz olur.
+            sudo("pacman -Sy")
+            ok_pkgs, missing = [], []
+            GLib.idle_add(self.spin_label.set_text, "Kontrol ediliyor... (%d paket)" % len(pkgs))
+            flags = catalog_flags()
+            for p in pkgs:
+                r = run("pacman -Si %s >/dev/null 2>&1" % shlex.quote(p))
+                (ok_pkgs if r.returncode == 0 else missing).append(p)
+            missing_aur = [p for p in missing if flags.get(p, {}).get("aur")]
+            missing = [p for p in missing if not flags.get(p, {}).get("aur")]
+            n_repo = len([p for p in pkgs if not flags.get(p, {}).get("aur")])
+            if ok_pkgs:
+                sudo("bash -c \"printf '%s' > %s\"" % ("\\n".join(ok_pkgs), PENDING))
+            sudo("bash -c \"printf '%s' > %s\"" % (",".join(sorted(self.state['editions'])), EDITION_FILE))
+            if ok_pkgs:
+                GLib.idle_add(self.spin_label.set_text, "Kuruluyor... (%d paket)" % len(ok_pkgs))
+                r = sudo("pacman -Sy --needed --noconfirm %s" % " ".join(shlex.quote(p) for p in ok_pkgs))
+                ok = (r.returncode == 0)
+            else:
+                ok = True
+            GLib.idle_add(self._apply_done, ok, missing, missing_aur, n_repo)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _apply_done(self, ok, missing, missing_aur, n_repo):
+        self.spinner.stop()
+        aur_txt = ""
+        if missing_aur:
+            aur_txt = " AUR paketleri atlandi (yay/paru ile kur): %s" % ", ".join(missing_aur)
+        if ok and not missing and not missing_aur:
+            self.spin_label.set_text("Bitti.")
+            msg = "Kurulum tamam."
+            mtype = Gtk.MessageType.INFO
+        elif ok and not missing and missing_aur:
+            self.spin_label.set_text("Bitti (AUR atlandi).")
+            msg = "Kurulum tamam." + aur_txt
+            mtype = Gtk.MessageType.WARNING
+        elif missing and len(missing) >= n_repo and n_repo > 0:
+            self.spin_label.set_text("Hata - internet yok")
+            msg = ("Hicbir paket bulunamadi. Internete bagli oldugundan emin ol "
+                   "ve 'Secilenleri Canli'ya Kur'a tekrar bas.") + aur_txt
+            mtype = Gtk.MessageType.ERROR
+        elif ok:
+            self.spin_label.set_text("Bitti (bazilari atlandi).")
+            msg = "Kurulum tamam. Atlananlar (depoda yok): %s" % ", ".join(missing) + aur_txt
+            mtype = Gtk.MessageType.WARNING
+        else:
+            self.spin_label.set_text("Hata - interneti kontrol et")
+            msg = "Bazi paketler kurulamadi."
+            if missing:
+                msg += " Atlananlar: %s" % ", ".join(missing)
+            msg += aur_txt
+            mtype = Gtk.MessageType.ERROR
+        d = Gtk.MessageDialog(parent=self, flags=0, message_type=mtype, buttons=Gtk.ButtonsType.OK, text=msg)
+        d.run(); d.destroy()
+
+    def _finish(self):
+        # Bitir: secimleri kalici yap (en iyi caba), bir daha acma, kapat
+        try:
+            self._kbd_apply(None)
+        except Exception:
+            pass
+        sudo("timedatectl set-timezone %s || true" % shlex.quote(self.state.get("tz", "Europe/Istanbul")))
+        br = self.state.get("browser", "firefox")
+        desk = {"firefox": "firefox.desktop", "chromium": "chromium.desktop"}.get(br, "firefox.desktop")
+        run("xdg-settings set default-web-browser %s || true" % desk)
+        lang = self.state.get("lang", "tr")
+        loc = LOCALES.get(lang, "en_US.UTF-8")
+        sudo("localectl set-locale LANG=%s || true" % loc)
+        sudo("bash -c \"printf '%s' > /etc/0xOS/lang\"" % loc)
+        try:
+            os.makedirs(os.path.expanduser("~/.config"), exist_ok=True)
+            pathlib.Path(os.path.expanduser("~/.config/0xos-kurulum-done")).touch()
+        except Exception:
+            pass
+        self.destroy()
+
+    def _install_disk(self, b):
+        run("gnome-terminal -- /usr/local/bin/0x-install &")
+
+def main():
+    if not HAS_GTK:
+        print("GTK yok.")
+        return os.system("/usr/local/bin/0x-install")
+    w = Wizard()
+    w.connect("destroy", Gtk.main_quit)
+    w.show_all()
+    Gtk.main()
+
+if __name__ == "__main__":
+    main()

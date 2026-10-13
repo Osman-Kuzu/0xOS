@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# 0x-install - Ubuntu tarzi: masaustu ikonu/terminalden baslar
+set -e
+[ "$EUID" -eq 0 ] || exec sudo -E "$0" "$@"
+echo "=== 0xOS Kurulum ==="
+/usr/local/bin/0x-device-choose
+archinstall
+echo "Kurulum bitti. Secili uygulamalar ilk acilista kurulacak."

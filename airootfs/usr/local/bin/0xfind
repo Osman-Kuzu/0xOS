@@ -1,0 +1,12 @@
+﻿#!/usr/bin/env bash
+# 0xfind - Everything gibi aninda dosya/uygulama arama
+# kullanim: 0xfind <kelime>  veya Super+F ile wofi
+# arka planda plocate db + fd, sonuclar aninda
+if [ $# -eq 0 ]; then
+  exec wofi --show drun -I
+fi
+q="$*"
+echo "--- uygulamalar ---"
+grep -ri "$q" /usr/share/applications/*.desktop 2>/dev/null | cut -d: -f1 | head -5
+echo "--- dosyalar (plocate) ---"
+plocate -i -l 20 "$q" 2>/dev/null || locate -i "$q" 2>/dev/null | head -20 || fd -i "$q" "$HOME" 2>/dev/null | head -20

@@ -1,0 +1,15 @@
+﻿#!/usr/bin/env bash
+# 0x-apps — sonradan acilan magazasi (setup ile ayni katalogu kullanir)
+# kullanim: 0x-apps  |  0x-apps install firefox
+set -e
+CATALOG="/etc/0xOS/catalog.json"
+[ -f "$CATALOG" ] || CATALOG="./apps/catalog.json"
+if [ "$1" = "install" ]; then
+  shift
+  sudo pacman -Sy --needed "$@"
+  exit 0
+fi
+echo "=== 0xOS Magaza ==="
+python3 -c "import json; c=json.load(open('$CATALOG'.replace(chr(39),''))); [print('['+x.get('tr',x['id'])+']') or [print('  '+a['name']+' — '+a.get('tr_desc','')+'  ('+a['pkg']+')  logo:'+a.get('icon','')) for a in x['apps']] for x in c['categories']]"
+echo ""
+echo "kurmak icin: 0x-apps install <pkg>   veya   sudo 0xctl sec-install"
