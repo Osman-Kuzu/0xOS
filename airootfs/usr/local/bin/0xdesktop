@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0xdesktop — normal kullanıcı masaüstü
 export MOZ_ENABLE_WAYLAND=1
 export QT_QPA_PLATFORM=wayland

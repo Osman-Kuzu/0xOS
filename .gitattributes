@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.gif binary
+*.svg text eol=lf
+*.iso binary
+*.tar.gz binary
+*.pkg.tar.zst binary
+*.zst binary
+*.gz binary
+*.xz binary
+*.bz2 binary
+*.mo binary

@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0xfind-wofi - Super+F: Everything/FSearch hizinda
 # once FSearch db (acik kaynak Everything), yoksa plocate
 if command -v fsearch >/dev/null 2>&1; then

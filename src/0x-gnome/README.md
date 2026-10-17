@@ -1,4 +1,4 @@
-﻿# 0x-gnome - Ubuntu bar + setup fork plani
+# 0x-gnome - Ubuntu bar + setup fork plani
 ## Kaynaklar
 - gnome-shell: gitlab.gnome.org/GNOME/gnome-shell (top bar burada)
 - gnome-initial-setup: gitlab.gnome.org/GNOME/gnome-initial-setup (acilis wizard)

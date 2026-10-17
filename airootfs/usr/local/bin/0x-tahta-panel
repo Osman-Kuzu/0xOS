@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+# 0x-tahta-panel - ETA Panel benzeri hizli arac paneli (dokunmatik dostu)
+import subprocess
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+ITEMS = [
+    ("Beyaz Tahta", "xournalpp", "x-office-drawing"),
+    ("EBA", "chromium --kiosk https://www.eba.gov.tr", "chromium"),
+    ("Karartma", "0x-karart", "weather-clear-night"),
+    ("Klavye", "onboard", "input-keyboard"),
+    ("Ekran Görüntüsü", "gnome-screenshot -i", "applets-screenshooter"),
+    ("Tema", "0x-tema", "preferences-desktop-theme"),
+    ("Mağaza", "0x-setup-gtk", "software-center"),
+    ("Terminal", "gnome-terminal", "utilities-terminal"),
+]
+
+def ac(b, cmd):
+    subprocess.Popen(cmd, shell=True)
+
+w = Gtk.Window(title="Tahta Araçları")
+w.set_default_size(780, 440)
+w.set_position(Gtk.WindowPosition.CENTER)
+css = Gtk.CssProvider()
+css.load_from_data(b"""
+window { background: #0a0a0c; }
+button { background: #141416; color: #f2f2f4; border: 2px solid #2c2c31; border-radius: 18px; font-size: 18px; }
+button:hover { border-color: #e30613; }
+button:active { background: #e30613; }
+button label { font-size: 16px; font-weight: bold; color: #f2f2f4; }
+""")
+Gtk.StyleContext.add_provider_for_screen(w.get_screen(), css, 600)
+g = Gtk.Grid(column_spacing=14, row_spacing=14)
+g.set_margin_top(16); g.set_margin_bottom(16)
+g.set_margin_start(16); g.set_margin_end(16)
+for i, (ad, cmd, ikon) in enumerate(ITEMS):
+    b = Gtk.Button()
+    v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    v.set_margin_top(14); v.set_margin_bottom(14)
+    v.set_margin_start(18); v.set_margin_end(18)
+    v.pack_start(Gtk.Image.new_from_icon_name(ikon, Gtk.IconSize.DIALOG), False, False, 0)
+    v.pack_start(Gtk.Label(label=ad), False, False, 0)
+    b.add(v)
+    b.connect("clicked", ac, cmd)
+    g.attach(b, i % 4, i // 4, 1, 1)
+w.add(g)
+w.connect("destroy", Gtk.main_quit)
+w.show_all()
+Gtk.main()

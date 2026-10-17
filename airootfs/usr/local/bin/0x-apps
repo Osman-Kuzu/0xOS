@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0x-apps — sonradan acilan magazasi (setup ile ayni katalogu kullanir)
 # kullanim: 0x-apps  |  0x-apps install firefox
 set -e

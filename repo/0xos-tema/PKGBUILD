@@ -1,6 +1,6 @@
 # 0xOS deposu: tema magazasi
 pkgname=0xos-tema
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS tema magazasi (duvar kagidi, vurgu, gorunum)"
 arch=('any')

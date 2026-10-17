@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Masaüstü Ortamı
+Comment=Masaüstü ortamı seç (GNOME, KDE, Xfce...)
+Exec=/usr/local/bin/0x-masa
+Icon=preferences-desktop-display
+Terminal=false
+Type=Application
+Categories=Settings;DesktopSettings;
+StartupNotify=true

@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+# 0x-masa - masaustu ortami degistirici (reboot ile gecer, dosyalar durur)
+import os
+import subprocess
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+DE_AD = {"gnome": "GNOME", "plasma": "KDE Plasma", "cinnamon": "Cinnamon",
+         "xfce": "Xfce", "lxqt": "LXQt", "budgie": "Budgie", "mate": "MATE",
+         "cosmic": "COSMIC", "pantheon": "Pantheon"}
+DE_PKG = {"plasma": "plasma-desktop", "cinnamon": "cinnamon", "xfce": "xfce4",
+          "lxqt": "lxqt", "budgie": "budgie-desktop", "mate": "mate",
+          "cosmic": "cosmic-session", "pantheon": "pantheon-session"}
+
+def kurulu():
+    out = set()
+    try:
+        for f in os.listdir("/usr/share/xsessions"):
+            if f.endswith(".desktop"):
+                out.add(f[:-8])
+    except Exception:
+        pass
+    return out
+
+class Masa(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Masaüstü Ortamı")
+        self.set_default_size(560, 420)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_top(14); root.set_margin_bottom(14)
+        root.set_margin_start(14); root.set_margin_end(14)
+        self.add(root)
+        t = Gtk.Label()
+        t.set_markup("<b>Masaüstü ortamı seç</b>")
+        root.pack_start(t, False, False, 0)
+        root.pack_start(Gtk.Label(label="Degisiklik cikis + giris ile gecer. Dosyalarin aynen durur."), False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_vexpand(True)
+        root.pack_start(scroll, True, True, 0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        scroll.add(box)
+        var = kurulu()
+        for key in ["gnome", "plasma", "cinnamon", "xfce", "lxqt", "budgie", "mate", "cosmic", "pantheon"]:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            ad = "%s  %s" % (DE_AD.get(key, key), "(kurulu)" if key in var else "(indirilir)")
+            row.pack_start(Gtk.Label(label=ad), False, False, 0)
+            if key not in var and key in DE_PKG:
+                b = Gtk.Button(label="Kur")
+                b.connect("clicked", self._kur, DE_PKG[key])
+                row.pack_end(b, False, False, 0)
+            if key in var:
+                d = Gtk.Button(label="Varsayılan")
+                d.connect("clicked", self._varsayilan, key)
+                row.pack_end(d, False, False, 0)
+            box.pack_start(row, False, False, 0)
+        self.status = Gtk.Label(label="")
+        root.pack_start(self.status, False, False, 0)
+        self.connect("destroy", Gtk.main_quit)
+        self.show_all()
+
+    def _kur(self, b, pkg):
+        self.status.set_text("Kuruluyor: %s ..." % pkg)
+        r = subprocess.run("sudo pacman -S --needed --noconfirm %s" % pkg,
+                           shell=True, capture_output=True, text=True)
+        if r.returncode == 0:
+            self.status.set_text("Kuruldu. Cikis yap, giriste disliden sec.")
+        else:
+            self.status.set_text("Kurulamadi (depo/internet?).")
+
+    def _varsayilan(self, b, key):
+        import glob
+        try:
+            ads = [os.path.basename(p)[:-8] for p in glob.glob("/usr/share/xsessions/*.desktop")]
+        except Exception:
+            ads = []
+        sess = key if key in ads else next((a for a in ads if key in a or a in key), None)
+        if not sess:
+            self.status.set_text("Oturum bulunamadi.")
+            return
+        who = os.environ.get("USER") or "live"
+        r = subprocess.run(
+            "sudo mkdir -p /var/lib/AccountsService/users && printf '[User]\\nSession={0}\\nXSession={0}\\n' | sudo tee /var/lib/AccountsService/users/{1} >/dev/null".format(sess, who),
+            shell=True, capture_output=True, text=True)
+        if r.returncode == 0:
+            self.status.set_text("Varsayılan: %s (cikis yap, giriste gecer)" % sess)
+        else:
+            self.status.set_text("Yazilamadi (yetki?).")
+
+def main():
+    Masa()
+    Gtk.main()
+
+if __name__ == "__main__":
+    main()

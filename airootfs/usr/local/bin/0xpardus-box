@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0xpardus-box — Arch’ta Pardus/.deb çalıştır (Distrobox Debian stable)
 set -e
 NAME="pardus-compat"

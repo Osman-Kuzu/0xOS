@@ -1,12 +1,12 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0x-device-choose - Tahta mi PC mi + otomatik donanim ayari
 set -e
 mkdir -p /etc/0xOS
 /usr/local/bin/0x-autotune || true
 TIER=$(cat /etc/0xOS/tier 2>/dev/null || echo mid)
 echo "Efekt seviyesi: $TIER"
-echo "1) Akilli Tahta  2) Normal PC (OPSEC acik)"
-read -p "Sec [1/2]: " n
+echo "1) Akıllı Tahta  2) Normal PC (OPSEC acik)"
+read -p "Seç [1/2]: " n
 if [ "$n" = "2" ]; then
   echo pc > /etc/0xOS/device
   /usr/local/bin/0xopsec on || true

@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # wallpaper üretici — logo.png ortalı, 1920x1080 koyu zemin
 # ImageMagick ile: convert -size 1920x1080 xc:"#0a0a0c" logo.png -gravity center -composite wallpaper.png
 set -e

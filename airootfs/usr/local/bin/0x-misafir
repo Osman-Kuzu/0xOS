@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# 0x-misafir - tahta misafir hesabi: bilinen sifre + tek komutla sifirlama
+# kullanim: 0x-misafir ac [sifre] | sifirla | durum
+# NOT: sifirlama /home/misafir'i SILER. Canli sistemde reboot zaten siler.
+set -u
+KUL=misafir
+[ "$EUID" -eq 0 ] || exec sudo -E "$0" "$@"
+case "${1:-durum}" in
+  ac)
+    SIFRE="${2:-}"
+    id "$KUL" >/dev/null 2>&1 || useradd -m -c "Misafir" "$KUL"
+    usermod -U "$KUL" 2>/dev/null || true
+    if [ -z "$SIFRE" ]; then
+      SIFRE=$(tr -dc '0-9' < /dev/urandom | head -c4)
+      echo "ÜRETİLEN ŞİFRE (tahtaya yaz): $SIFRE"
+    fi
+    echo "$KUL:$SIFRE" | chpasswd
+    echo "misafir hazır: kullanici=$KUL"
+    ;;
+  sifirla)
+    pkill -u "$KUL" 2>/dev/null || true
+    sleep 1
+    rm -rf "/home/$KUL"
+    mkdir -p "/home/$KUL"
+    cp -r /etc/skel/. "/home/$KUL/" 2>/dev/null || true
+    chown -R "$KUL:$KUL" "/home/$KUL"
+    passwd -l "$KUL" >/dev/null 2>&1 || true
+    echo "misafir sıfırlandı (girişi kapalı, 'ac' ile yeni şifre ver)."
+    ;;
+  durum)
+    id "$KUL" 2>/dev/null || echo "misafir yok."
+    ;;
+  *) echo "kullanim: 0x-misafir ac [sifre] | sifirla | durum" ;;
+esac

@@ -14,9 +14,12 @@ bind
 whois
 openbsd-netcat
 git
-0xsec-tools
 iptables
 cryptsetup
+firewalld
+mat2
+keepassxc
+onionshare
 
 neovim
 tmux

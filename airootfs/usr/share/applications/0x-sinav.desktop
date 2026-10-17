@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Sınav Modu
+Comment=Temel ekran kilidi (gözetmen yerine geçmez)
+Exec=gnome-terminal -- bash -c '/usr/local/bin/0x-sinav durum; exec bash'
+Icon=system-lock-screen
+Terminal=false
+Type=Application
+Categories=System;Settings;
+StartupNotify=true

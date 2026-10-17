@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Öğretmen Hesabı
+Comment=Öğretmen için şifreli kullanıcı aç
+Exec=/usr/local/bin/0x-ogretmen
+Icon=system-users
+Terminal=true
+Type=Application
+Categories=System;Settings;
+StartupNotify=true

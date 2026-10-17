@@ -1,2 +1,2 @@
-﻿# Fatih IR dokunmatik — libinput’ta kalem/parmak kaybolmasın
+# Fatih IR dokunmatik — libinput’ta kalem/parmak kaybolmasın
 ACTION=="add", KERNEL=="event*", ENV{LIBINPUT_CALIBRATION_MATRIX}="1 0 0 0 1 0"

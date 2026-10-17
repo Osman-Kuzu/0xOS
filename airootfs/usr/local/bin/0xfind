@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0xfind - Everything gibi aninda dosya/uygulama arama
 # kullanim: 0xfind <kelime>  veya Super+F ile wofi
 # arka planda plocate db + fd, sonuclar aninda

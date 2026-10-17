@@ -1,7 +1,7 @@
-﻿[Desktop Entry]
+[Desktop Entry]
 Type=Application
 Name=EBA
 Comment=MEB EBA — dokunmatik kiosk
 Exec=/usr/local/bin/0xeba
-Icon=/usr/share/0xOS/logo.png
+Icon=chromium
 Categories=Education;

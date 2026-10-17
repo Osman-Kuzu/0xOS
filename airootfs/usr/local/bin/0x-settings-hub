@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 # 0x-settings-hub - GNOME Ayarlar duzeninde hub, 0x paneller gomulu
 import subprocess
 try:
@@ -8,7 +8,7 @@ try:
     HAS = True
 except Exception:
     HAS = False
-ITEMS = [("WiFi", "nm-connection-editor"), ("Bluetooth", "blueman-manager"), ("Gorunum", "nwg-look"), ("Ekran", "wdisplays"), ("Ses", "pavucontrol"), ("Klavye", "localectl"), ("Cihaz Tahta/PC", "0x-device"), ("OPSEC", "0x-opsec"), ("Efekt", "0x-tier"), ("Guncelle", "0x-update")]
+ITEMS = [("WiFi", "nm-connection-editor"), ("Bluetooth", "blueman-manager"), ("Görünüm", "nwg-look"), ("Ekran", "wdisplays"), ("Ses", "pavucontrol"), ("Klavye", "localectl"), ("Cihaz Tahta/PC", "0x-device"), ("OPSEC", "0x-opsec"), ("Efekt", "0x-tier"), ("Güncelle", "0x-update")]
 def run(tool):
     table = {"0x-device": ["bash","/usr/local/bin/0x-device-choose"], "0x-opsec": ["bash","/usr/local/bin/0xopsec","status"], "0x-tier": ["cat","/etc/0xOS/tier"], "0x-update": ["bash","/usr/local/bin/0xpm","guncelle"]}
     subprocess.Popen(table.get(tool, [tool]))
@@ -30,7 +30,7 @@ else:
         run(row.cmd)
     side.connect("row-activated", go)
     box.pack_start(side, False, False, 0)
-    box.pack_start(Gtk.Label(label="Sagda onizleme, tikla ac. GNOME Ayarlar yukluysa altta buton."), True, True, 0)
+    box.pack_start(Gtk.Label(label="Sağda önizleme, tıkla aç. GNOME Ayarlar yüklüyse altta buton."), True, True, 0)
     w.add(box)
     w.connect("destroy", Gtk.main_quit)
     w.show_all()

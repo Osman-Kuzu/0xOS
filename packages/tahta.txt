@@ -11,5 +11,6 @@ wine-mono
 wine-gecko
 winetricks
 evtest
+gromit-mpx
 intel-ucode
 amd-ucode

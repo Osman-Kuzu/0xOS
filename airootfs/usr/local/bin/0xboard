@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0xBoard — tablet-like derli toplu ders oturumu
 export WLR_LIBINPUT_NO_DEVICES=0
 export MOZ_ENABLE_WAYLAND=1

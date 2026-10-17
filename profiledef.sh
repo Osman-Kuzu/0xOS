@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # 0xOS archiso profiledef.sh
 iso_name="0xOS"
 iso_label="0XOS_$(date +%Y%m)"

@@ -1,4 +1,4 @@
-﻿# 0xOS PC stack - Ubuntu bar + setup (SADECE Normal PC, tahtaya kurma)
+# 0xOS PC stack - Ubuntu bar + setup (SADECE Normal PC, tahtaya kurma)
 # kurulum: 0xpm kur $(cat packages/gnome-pc.txt)
 gnome-shell
 gdm

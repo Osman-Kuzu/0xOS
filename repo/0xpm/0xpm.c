@@ -428,11 +428,29 @@ static int streq_any(const char *s, const char *a, const char *b) {
   return strcmp(s, a) == 0 || strcmp(s, b) == 0;
 }
 
+static int cmd_install_file(int n, char **files) {
+  if (!need_root())
+    return 1;
+  if (alpm_trans_init(g_h, ALPM_TRANS_FLAG_NEEDED) != 0)
+    return tx_abort("init");
+  for (int k = 0; k < n; k++) {
+    alpm_pkg_t *sp = NULL;
+    if (alpm_pkg_load(g_h, files[k], 1, ALPM_SIG_USE_DEFAULT, &sp) != 0 || !sp) {
+      fprintf(stderr, "0xpm ERROR: '%s' yuklenemedi.\n", files[k]);
+      return tx_abort("dosya");
+    }
+    if (alpm_add_pkg(g_h, sp) != 0)
+      return tx_abort("ekleme");
+  }
+  return run_transaction();
+}
+
 static void help(void) {
   printf("0xpm v3 - 0xOS package manager (C + libalpm)\n"
          "  search <term>     search repos       (alias: ara)\n"
          "  info <package>    show version/deps  (alias: bilgi)\n"
          "  install <pkgs...> install (root)     (alias: kur)\n"
+         "  install-file <f...> local file install (alias: dosya-kur)\n"
          "  remove <pkgs...>  remove (root)      (alias: sil)\n"
          "  update            upgrade system     (alias: guncelle)\n"
          "  help              this text          (alias: yardim)\n");
@@ -475,6 +493,13 @@ int main(int argc, char **argv) {
     } else {
       rc = cmd_install(argc - 2, argv + 2);
     }
+  } else if (streq_any(argv[1], "install-file", "dosya-kur")) {
+    if (argc < 3) {
+      fprintf(stderr, "0xpm ERROR: usage: 0xpm install-file <files...>\n");
+      rc = 1;
+    } else {
+      rc = cmd_install_file(argc - 2, argv + 2);
+    }
   } else if (streq_any(argv[1], "remove", "sil")) {
     if (argc < 3) {
       fprintf(stderr, "0xpm ERROR: usage: 0xpm remove <packages...>\n");
@@ -488,7 +513,7 @@ int main(int argc, char **argv) {
              strcmp(argv[1], "--help") == 0) {
     help();
   } else {
-    fprintf(stderr, "0xpm ERROR: unknown command '%s' (search|info|install|remove|update|help)\n",
+    fprintf(stderr, "0xpm ERROR: unknown command '%s' (search|info|install|install-file|remove|update|help)\n",
             argv[1]);
     rc = 1;
   }

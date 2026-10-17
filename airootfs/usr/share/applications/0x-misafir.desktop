@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Misafir Hesabı
+Comment=Tahta misafir kullanıcısı aç/sıfırla
+Exec=gnome-terminal -- bash -c '/usr/local/bin/0x-misafir durum; exec bash'
+Icon=system-users
+Terminal=false
+Type=Application
+Categories=System;Settings;
+StartupNotify=true

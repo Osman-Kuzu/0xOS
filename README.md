@@ -1,4 +1,4 @@
-﻿# 0xOS
+# 0xOS
 
 Arch tabanli, akilli tahta + siber guvenlik + gunluk kullanim odakli Linux dagitimi.
 Kendi paket yoneticisi (**0xpm**, C + libalpm) ve kendi deposu (**[0xos]**) ile gelir.

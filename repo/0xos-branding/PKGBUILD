@@ -1,7 +1,7 @@
 # 0xOS deposu: logo, duvar kagitlari, arka plan tanimlari
 # kaynaklar paylasim klasorunden alinir (tek dogruluk kaynagi): REPO_SRC=/media/sf_0xOS
 pkgname=0xos-branding
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS logosu, duvar kagitlari ve arka plan tanimlari"
 arch=('any')
@@ -21,7 +21,8 @@ package() {
   for w in wall-doga-orman wall-doga-sahil wall-doga-dag; do
     install -Dm644 "$S/assets/$w.jpg" "$pkgdir/usr/share/backgrounds/0xOS/$w.jpg"
   done
-  install -Dm644 "$S/assets/wall-doga-orman.jpg" "$pkgdir/usr/share/0xOS/wallpaper.png"
+  install -Dm644 "$S/assets/wall-0xos.png" "$pkgdir/usr/share/backgrounds/0xOS/wall-0xos.png"
+  install -Dm644 "$S/assets/wall-0xos.png" "$pkgdir/usr/share/0xOS/wallpaper.png"
   install -Dm644 "$A/usr/share/gnome-background-properties/0xOS.xml" \
     "$pkgdir/usr/share/gnome-background-properties/0xOS.xml"
 }

@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 # 0x-setup — Ubuntu-tarzi ilk acilis sihirbazi (TR default)
 # Calamares bitince ilk login’de otomatik acar. WiFi baglaninca sectigin uygulamalari kurar.
 import json, os, subprocess, pathlib
@@ -25,7 +25,7 @@ def main_tui():
     lang = input("Dil/Language [tr/en] (default tr): ") or "tr"
     kbd = input("Klavye [trf=TR F / trq=TR Q / en] (default trf): ") or "trf"
     tz = input("Saat dilimi / Timezone (default Europe/Istanbul): ") or "Europe/Istanbul"
-    user = input("Kullanici adi (default ogrenci): ") or "ogrenci"
+    user = input("Kullanıcı adı (default öğrenci): ") or "ogrenci"
     print(f"\n[ayar] dil={lang} klavye={kbd} tz={tz} user={user}")
     run(f"localectl set-keymap {'tr' if kbd!='en' else 'us'} || true")
     run(f"timedatectl set-timezone {tz} || true")
@@ -36,7 +36,7 @@ def main_tui():
     ssid = input("WiFi SSID (bos gecebilirsin): ")
     if ssid:
         import getpass
-        pw = getpass.getpass("WiFi sifre: ")
+        pw = getpass.getpass("WiFi şifre: ")
         run(f"nmcli dev wifi connect '{ssid}' password '{pw}' || true")
 
     print("\n=== Hangi uygulamalari indirmek istiyorsun? (WiFi baglaninca otomatik kurulur) ===")
@@ -53,7 +53,7 @@ def main_tui():
     open(PENDING, "w").write("\n".join(picks))
     print(f"\n{picks} -> {PENDING} kaydedildi.")
     if picks:
-        go = input("Simdi internet varsa hemen kurayim mi? [e/H]: ").lower()
+        go = input("Şimdi internet varsa hemen kurayım mı? [e/H]: ").lower()
         if go in ("", "e", "y", "yes"):
             run("pacman -Sy --needed --noconfirm " + " ".join([p for p in picks if not p.startswith('0x')]))
             print("Yerel 0x paketleri (eba-webapp, pardus-box) ayrica kurulacak.")

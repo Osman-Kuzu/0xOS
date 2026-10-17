@@ -42,7 +42,7 @@ case "${1:-durum}" in
     iptables -t nat -A $ZINCIR -p tcp -j REDIRECT --to-ports $TRANS
     iptables -t nat -A $ZINCIR -p udp -j DROP
     ip6tables -A OUTPUT -j DROP 2>/dev/null || true
-    msg "ACIK: tum TCP+DNS Tor'da. UDP kapali. Kapatmayi unutma: 0x-tor-route kapat"
+    msg "AÇIK: tüm TCP+DNS Tor'da. UDP kapalı. Kapatmayı unutma: 0x-tor-route kapat"
     ;;
   kapat)
     [ "$(id -u)" = "0" ] || { err "root gerekli: sudo 0x-tor-route kapat"; exit 1; }

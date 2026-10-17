@@ -8,9 +8,9 @@ PENDING=/etc/0xOS/pending-apps
 EDITION_FILE=/etc/0xOS/edition
 
 # keep in sync with 0x-kurulum ED_* lists
-ED_TAHTA=(xournalpp evince libreoffice-still vlc touchegg onboard chromium firefox wine wine-mono wine-gecko winetricks)
-ED_NORMAL=(firefox thunderbird libreoffice-still vlc cups system-config-printer gimp audacity gnome-mahjongg gnome-mines gnome-software)
-ED_SIBER=(nmap wireshark-qt tcpdump aircrack-ng hydra john hashcat sqlmap nikto gobuster tor torsocks bind whois openbsd-netcat git base-devel neovim tmux btop htop 0xsec-tools iptables cryptsetup)
+ED_TAHTA=(xournalpp evince libreoffice-still vlc touchegg onboard chromium firefox wine wine-mono wine-gecko winetricks gromit-mpx)
+ED_NORMAL=(firefox thunderbird libreoffice-still vlc cups system-config-printer gimp audacity gnome-mahjongg gnome-mines gnome-software deja-dup)
+ED_SIBER=(nmap wireshark-qt tcpdump aircrack-ng hydra john hashcat sqlmap nikto gobuster tor torsocks bind whois openbsd-netcat git base-devel neovim tmux btop htop 0xsec-tools iptables cryptsetup firewalld mat2 keepassxc onionshare)
 
 msg() { echo "0xpm: $*"; }
 err() { echo "0xpm ERROR: $*" >&2; }

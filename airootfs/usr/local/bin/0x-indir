@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# 0x-indir - kaldigi yerden devam eden indirici (cokus gecer, indirme durmaz)
+# kullanim: 0x-indir <url...>  (hepsi ~/Indirilenler'e, -c ile devam eder)
+set -u
+HEDEF="$HOME/Indirilenler"
+mkdir -p "$HEDEF" 2>/dev/null || true
+[ $# -gt 0 ] || { echo "kullanim: 0x-indir <url...>"; exit 1; }
+if command -v aria2c >/dev/null 2>&1; then
+  aria2c -c -x16 -s16 --dir="$HEDEF" --auto-file-renaming=false "$@"
+else
+  for u in "$@"; do
+    curl -C - -L -o "$HEDEF/$(basename "$u" | cut -d? -f1)" "$u" || wget -c -P "$HEDEF" "$u"
+  done
+fi

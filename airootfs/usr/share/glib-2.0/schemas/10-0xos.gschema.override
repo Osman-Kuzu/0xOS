@@ -2,8 +2,8 @@
 # Uzanti etkinlestirme burada olur; 0xos-defaults script'ine bagimli degildir.
 
 [org.gnome.shell]
-enabled-extensions=['0xos-theme@0xos', 'dash-to-panel@jderose9.github.com', 'ding@rastersoft.com']
-favorite-apps=['0x-install.desktop', 'firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop']
+enabled-extensions=['0xos-theme@0xos', 'dash-to-panel@jderose9.github.com', 'ding@rastersoft.com', 'arcmenu@arcmenu.com']
+favorite-apps=['0x-install.desktop', 'firefox.desktop', 'fatih-kalem.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop']
 
 [org.gnome.shell.extensions.dash-to-panel]
 panel-positions='{"0":"BOTTOM"}'
@@ -20,8 +20,8 @@ show-trash=true
 show-volumes=true
 
 [org.gnome.desktop.background]
-picture-uri='file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg'
-picture-uri-dark='file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg'
+picture-uri='file:///usr/share/backgrounds/0xOS/wall-0xos.png'
+picture-uri-dark='file:///usr/share/backgrounds/0xOS/wall-0xos.png'
 picture-options='zoom'
 primary-color='#0a0a0c'
 color-shading-type='solid'

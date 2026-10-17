@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# 0x-disk-check - dual-boot oncesi disk kesfi + guvenlik kapisi
+# archinstall'dan ONCE calisir (0x-install icinden). Etkilesimsiz modda
+# sadece rapor basar, asla durdurmaz. TTY'de risk gorurse onay ister.
+# Cikis kodu: 0 = devam, 1 = kullanici iptal etti.
+set -u
+echo "=== 0xOS disk keşfi ==="
+echo "--- fiziksel diskler ---"
+lsblk -d -o NAME,SIZE,MODEL,TRAN 2>/dev/null || lsblk -d 2>/dev/null || echo "(lsblk yok)"
+echo "--- bölümler ---"
+lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTTYPE 2>/dev/null | head -30 || true
+
+WIN=0; BITLOCKER=0; ESP=0
+BLK=$(blkid 2>/dev/null || true)
+echo "$BLK" | grep -qi 'TYPE="ntfs"' && WIN=1 || true
+echo "$BLK" | grep -qi 'BitLocker' && BITLOCKER=1 || true
+echo "$BLK" | grep -qiE 'TYPE="vfat"' && ESP=1 || true
+# EFI icinde Microsoft klasoru varsa Windows boot kaydi var demektir
+for e in /boot/efi/EFI /boot/EFI; do
+  [ -d "$e/Microsoft" ] && WIN=1 || true
+done
+
+echo "--- hüküm ---"
+if [ "$BITLOCKER" -eq 1 ]; then
+  echo "[DUR] BitLocker şifreli bölüm göründü."
+  echo "  Kurtarma anahtari okul IT'den alinmadan kuruluma DEVAM ETME."
+  echo "  Anahtar yoksa: cik, USB'den live kullan."
+elif [ "$WIN" -eq 1 ]; then
+  echo "[DIKKAT] Windows izi var (dual-boot adayi)."
+  echo "  Kurallar: mevcut EFI'yi FORMATLAMA, Windows bölümüne DOKUNMA,"
+  echo "  archinstall'da MANUEL bölümleme + boş Ayrılmamış alanı kullan."
+  echo "  Bootloader: GRUB (Windows menüde görünmeli)."
+else
+  echo "[TEMIZ] Windows izi yok. Tek sistem kurulumu guvenli."
+fi
+[ "$ESP" -eq 0 ] && echo "[NOT] EFI bölümü görünmedi (Legacy/CSM açılış olabilir)." || true
+
+# TTY onayi: sadece risk varsa ve giris etkilesimliyse sor
+if [ -t 0 ] && { [ "$WIN" -eq 1 ] || [ "$BITLOCKER" -eq 1 ]; }; then
+  echo ""
+  read -p "Riski anladım, kuruluma devam [e/h]: " c
+  [ "$c" = "e" ] || { echo "[iptal] kurulum başlatılmadı."; exit 1; }
+fi
+echo "[disk-check] tamam."
+exit 0

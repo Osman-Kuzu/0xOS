@@ -1,6 +1,6 @@
 # 0xOS deposu: varsayilan ayarlar, gschema, autostart, skel, locale, sudoers
 pkgname=0xos-config
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS sistem varsayilanlari (GNOME, klavye, locale, sudo)"
 arch=('any')

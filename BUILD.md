@@ -1,4 +1,4 @@
-﻿# 0xOS BUILD — Live ISO + Installer
+# 0xOS BUILD — Live ISO + Installer
 
 Windows’ta ISO buildlenmez. Arch Linux VM / gerçek makinede:
 

@@ -1,4 +1,4 @@
-﻿[Unit]
+[Unit]
 Description=0xOS bekleyen uygulamalari kur
 After=network-online.target
 # NOT: Wants yok - boot network-online beklemesin diye

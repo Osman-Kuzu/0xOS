@@ -10,16 +10,35 @@ if ! locale -a 2>/dev/null | grep -qi "^${LANGCODE%%.*}"; then
   locale-gen >/var/log/0xos-locale.log 2>&1 || true
 fi
 [ -f "$P" ] || exit 0
-pkgs=$(grep -v '^[[:space:]]*#' "$P" | grep -v '^[[:space:]]*$' | tr '\n' ' ')
+pkgs=$(grep -v '^[[:space:]]*#' "$P" | grep -v '^[[:space:]]*$' | tr '\n' ' ' | tr -d '\r')
 if [ -z "$pkgs" ]; then
   rm -f "$P"
+  systemctl disable 0xos-firstboot.service 2>/dev/null || true
   exit 0
 fi
 echo "0x-firstboot: kuyruk kuruluyor:$pkgs"
 if pacman -S --needed --noconfirm $pkgs; then
   rm -f "$P"
+  systemctl disable 0xos-firstboot.service 2>/dev/null || true
   echo "0x-firstboot: kuyruk tamam."
+  exit 0
+fi
+echo "0x-firstboot: toplu kurulum olmadi, tek tek deneniyor..." >&2
+KALAN=""
+for p in $pkgs; do
+  if pacman -S --needed --noconfirm "$p" >/dev/null 2>&1; then
+    echo "0x-firstboot: kuruldu: $p"
+  else
+    echo "0x-firstboot: atlandi: $p" >&2
+    KALAN="$KALAN $p"
+  fi
+done
+if [ -z "$KALAN" ]; then
+  rm -f "$P"
+  systemctl disable 0xos-firstboot.service 2>/dev/null || true
+  echo "0x-firstboot: kuyruk tamam (tek tek)."
 else
-  echo "0x-firstboot: bazi paketler kurulamadi, kuyruk korundu" >&2
+  printf '%s\n' $KALAN > "$P"
+  echo "0x-firstboot: kalanlar kuyrukta:$KALAN" >&2
   exit 1
 fi

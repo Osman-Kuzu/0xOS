@@ -14,6 +14,8 @@ SRC=$(ls -t /home/builder/0xprofile/out/*.iso | head -1)
 echo "kaynak: $SRC"
 SIZE=$(stat -c%s "$SRC")
 if [ "$SIZE" -lt 1500000000 ]; then echo "HATA: ISO cok kucuk ($SIZE bayt) - build yarim kalmis, kopyalanmadi!"; exit 1; fi
-cat "$SRC" > /media/sf_0xOS/0xOS-v17.iso
+# atomik yayin: yari-yol kopmasinda bozuk ISO paylasilmaz
+cat "$SRC" > /media/sf_0xOS/.0xOS-v24.iso.tmp
+mv /media/sf_0xOS/.0xOS-v24.iso.tmp /media/sf_0xOS/0xOS-v24.iso
 ls -lh /media/sf_0xOS/*.iso
 echo "ISO paylasimda"

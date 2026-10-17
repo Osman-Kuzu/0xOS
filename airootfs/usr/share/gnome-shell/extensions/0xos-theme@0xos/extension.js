@@ -71,6 +71,9 @@ class OxThemeToggle extends QuickToggle {
             wipeAnimate(() => {
                 try {
                     iface().set_string('color-scheme', targetDark ? 'prefer-dark' : 'default');
+                    // SADECE color-scheme yetmez: gschema gtk-theme'i Adwaita-dark'a
+                    // cakiliyordu, dugme basiyordu ama gozle bir sey degismiyordu.
+                    iface().set_string('gtk-theme', targetDark ? 'Adwaita-dark' : 'Adwaita');
                 } catch (e) {}
                 this._sync();
             });
@@ -79,7 +82,7 @@ class OxThemeToggle extends QuickToggle {
     _sync() {
         const dark = isDark();
         this.checked = dark;
-        this.subtitle = dark ? 'Karanlik' : 'Aydinlik';
+        this.subtitle = dark ? 'Karanlık' : 'Aydınlık';
         this.iconName = dark ? 'weather-clear-night-symbolic' : 'weather-clear-symbolic';
     }
 }

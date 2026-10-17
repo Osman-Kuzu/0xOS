@@ -22,6 +22,9 @@ snapper
 btrfs-progs
 python-gobject
 gtk3
+python-cairo
 sudo
 networkmanager
 hicolor-icon-theme
+aria2
+xorg-xrandr

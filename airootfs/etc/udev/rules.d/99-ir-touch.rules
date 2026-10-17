@@ -1,0 +1,8 @@
+# 0xOS: bilinen IR dokunmatik cerceveleri her zaman touchscreen sayilsin.
+# udev etiketi eksikse Mutter/Wayland cihazi gormezden gelebilir.
+# (VID'ler dokunmatik cerceveye ozeldir; touchpad ile cakismaz.)
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{idVendor}=="6615", ENV{ID_INPUT_TOUCHSCREEN}="1"
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{idVendor}=="0eef", ENV{ID_INPUT_TOUCHSCREEN}="1"
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{idVendor}=="0457", ENV{ID_INPUT_TOUCHSCREEN}="1"
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{idVendor}=="0408", ENV{ID_INPUT_TOUCHSCREEN}="1"
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{idVendor}=="222a", ENV{ID_INPUT_TOUCHSCREEN}="1"

@@ -1,6 +1,6 @@
 # 0xOS deposu: kurulum sihirbazi
 pkgname=0xos-wizard
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS kurulum sihirbazi (dil/klavye/net/surum/saat)"
 arch=('any')

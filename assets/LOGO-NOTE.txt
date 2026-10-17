@@ -1,4 +1,4 @@
-﻿# LOGO — kullanıcı bu resmi verdi (kırmızı neon halka + beyaz Arch A + ay-yıldız + bozkurt)
+# LOGO — kullanıcı bu resmi verdi (kırmızı neon halka + beyaz Arch A + ay-yıldız + bozkurt)
 # Kaynak: chat upload 2026-10-07
 # Beklenen dosyalar:
 #   assets/logo.png (orijinal, transparan)

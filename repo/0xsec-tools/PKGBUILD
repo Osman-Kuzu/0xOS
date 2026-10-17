@@ -1,6 +1,6 @@
 # 0xOS deposu: siber guvenlik araclari (kasa + tor + ag izleme)
 pkgname=0xsec-tools
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS siber guvenlik araclari (vault, tor-route, netwatch)"
 arch=('any')

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Tahta Araçları
+Comment=Hızlı araç paneli: beyaz tahta, EBA, karartma, klavye, tema
+Exec=/usr/local/bin/0x-tahta-panel
+Icon=preferences-desktop-peripherals
+Terminal=false
+Type=Application
+Categories=Utility;Education;
+StartupNotify=true

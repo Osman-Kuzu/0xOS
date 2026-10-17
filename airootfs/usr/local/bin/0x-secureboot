@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# 0x-secureboot - Secure Boot durum + sbctl ile imzalama (teknisyen araci)
+# Dogrusu: tam MS imzali shim haftalar/sirket ister; burada sbctl+MOK yolu.
+# Tahtada BIOS MOK kaydi gerektirir; yapilmadiysa once Secure Boot KAPATILIR.
+set -u
+case "${1:-durum}" in
+  durum)
+    mokutil --sb-state 2>/dev/null || sbctl status 2>/dev/null || \
+      bootctl status 2>/dev/null | head -5 || echo "ölçüm yok (sbctl/mokutil yok)"
+    ;;
+  kur)
+    command -v sbctl >/dev/null 2>&1 || sudo pacman -S --needed --noconfirm sbctl || exit 1
+    sudo sbctl create-keys || exit 1
+    echo "Anahtar üretildi. Sıradaki: BIOS'ta Setup Mode + 'kaydet' + reboot + MOK ekranı."
+    ;;
+  kaydet)
+    sudo mokutil --import /usr/share/secureboot/keys/db/db.pem || exit 1
+    echo "Reboot et, açılan MOK ekranında Enroll iste."
+    ;;
+  imzala)
+    for f in /boot/vmlinuz-* /boot/EFI/*/*.efi; do
+      [ -f "$f" ] || continue
+      sudo sbctl sign -s "$f" || echo "atlandi: $f"
+    done
+    sudo sbctl verify 2>/dev/null | tail -8 || true
+    ;;
+  *) echo "kullanım: 0x-secureboot durum | kur | kaydet | imzala" ;;
+esac

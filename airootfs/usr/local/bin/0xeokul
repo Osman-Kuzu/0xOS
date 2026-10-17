@@ -1,2 +1,2 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 exec chromium --app=https://e-okul.meb.gov.tr --user-data-dir=$HOME/.config/0xeokul "$@"

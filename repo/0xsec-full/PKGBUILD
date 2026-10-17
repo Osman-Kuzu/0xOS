@@ -1,7 +1,7 @@
 # 0xOS deposu: siber guvenlik seti (meta paket, katalog: 0xsec-full)
 # icerik 0x-kurulum ED_SIBER + 0xpm ED_SIBER ile senkron tut
 pkgname=0xsec-full
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS siber guvenlik arac seti (meta)"
 arch=('any')

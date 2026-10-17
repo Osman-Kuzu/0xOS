@@ -41,7 +41,13 @@ done
 cd "$W/out"
 ls *.pkg.tar.zst >/dev/null 2>&1 || { echo "HIC PAKET DERLENEMEDI"; exit 1; }
 rm -f 0xos.db* 0xos.files*
-repo-add 0xos.db.tar.gz *.pkg.tar.zst
+# dagitim oncesi: OXGPG=anahtar-id ile imzali DB (anahtar yoksa imzasiz devam).
+# Anahtar uretimi (Builder'da bir kez): gpg --full-generate-key  (suresiz signing subkey onerilir)
+if [ -n "${OXGPG:-}" ] && gpg --list-secret-keys "$OXGPG" >/dev/null 2>&1; then
+  repo-add -s -k "$OXGPG" 0xos.db.tar.gz *.pkg.tar.zst && echo "[repo] imzali DB"
+else
+  repo-add 0xos.db.tar.gz *.pkg.tar.zst
+fi
 sudo rm -rf "$SF/repo/out"; sudo mkdir -p "$SF/repo/out"
 sudo cp "$W/out"/* "$SF/repo/out/"
 sudo ls -lh "$SF/repo/out/"

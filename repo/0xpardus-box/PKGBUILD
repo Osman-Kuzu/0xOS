@@ -1,6 +1,6 @@
 # 0xOS deposu: Pardus uyumluluk kutusu
 pkgname=0xpardus-box
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="Pardus/.deb uygulama calistirma kutusu"
 arch=('any')

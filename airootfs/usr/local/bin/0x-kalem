@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# 0x-kalem - Fatih Kalem tarzi ekran cizim dugmesi (gromit-mpx sarmalayici).
+# Klavyesiz tahta icin 3 durum dongusu:
+#   1. basis: cizim BASLAR (ciz)
+#   2. basis: cizim DURUR, cizimler ekranda kalir (tiklama serbest)
+#   3. basis: TEMIZLE + kapat
+# (gromit-mpx kapali baslar; dugme F9 yerine gecer: -t ile acar.)
+set -u
+DURUM=/tmp/0x-kalem.durum
+bildir() { notify-send "Kalem" "$1" 2>/dev/null || echo "0x-kalem: $1"; }
+command -v gromit-mpx >/dev/null 2>&1 || {
+  bildir "gromit-mpx kurulu değil (tahta sürümü + internet gerekli)."
+  exit 1
+}
+pgrep -x gromit-mpx >/dev/null 2>&1 || rm -f "$DURUM"
+if [ ! -f "$DURUM" ]; then
+  pkill -x gromit-mpx 2>/dev/null || true
+  gromit-mpx >/dev/null 2>&1 &
+  sleep 1
+  gromit-mpx -t 2>/dev/null || true
+  echo ciziyor > "$DURUM"
+  bildir "Çizim AÇIK (tekrar bas = durdur, çizim kalır)"
+elif [ "$(cat "$DURUM" 2>/dev/null)" = ciziyor ]; then
+  gromit-mpx -t 2>/dev/null || true
+  echo durdu > "$DURUM"
+  bildir "Durduruldu (çizimler duruyor; tekrar bas = temizle + kapat)"
+else
+  gromit-mpx -c 2>/dev/null || true
+  gromit-mpx -q 2>/dev/null || true
+  rm -f "$DURUM"
+  bildir "Temizlendi"
+fi

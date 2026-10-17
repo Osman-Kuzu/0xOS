@@ -4,5 +4,67 @@ set -e
 [ "$EUID" -eq 0 ] || exec sudo -E "$0" "$@"
 echo "=== 0xOS Kurulum ==="
 /usr/local/bin/0x-device-choose
+# dual-boot guvenlik kapisi: Windows/BitLocker/EFI kesfi + risk onayi
+/usr/local/bin/0x-disk-check || exit 1
 archinstall
-echo "Kurulum bitti. Secili uygulamalar ilk acilista kurulacak."
+# wizard secimlerini kurulu sisteme tasi (tasinmazsa firstboot'un kuracagi hicbir sey olmaz)
+HEDEF="${OX_TARGET:-/mnt/archinstall}"
+if [ -d "$HEDEF/etc" ]; then
+  mkdir -p "$HEDEF/etc/0xOS" "$HEDEF/usr/local/bin" "$HEDEF/usr/lib/systemd/system" \
+           "$HEDEF/etc/systemd/system/graphical.target.wants"
+  for f in pending-apps edition lang desktop device; do
+    [ -f "/etc/0xOS/$f" ] && cp "/etc/0xOS/$f" "$HEDEF/etc/0xOS/$f" || true
+  done
+  cp /usr/local/bin/0x-firstboot "$HEDEF/usr/local/bin/0x-firstboot" 2>/dev/null || true
+  cp /usr/lib/systemd/system/0xos-firstboot.service "$HEDEF/usr/lib/systemd/system/" 2>/dev/null || true
+  ln -sfn /usr/lib/systemd/system/0xos-firstboot.service \
+    "$HEDEF/etc/systemd/system/graphical.target.wants/0xos-firstboot.service" 2>/dev/null || true
+  chmod +x "$HEDEF/usr/local/bin/0x-firstboot" 2>/dev/null || true
+  echo "[0x-install] seçimler hedefe taşındı: $HEDEF"
+else
+  echo "[0x-install] UYARI: hedef bulunamadi ($HEDEF, OX_TARGET ile degistirilebilir) - seçimler taşınamadı" >&2
+fi
+# 0xOS marka katmani: duvar kagitlari, tema varsayilanlari, araclar (hepsi en-iyi-caba)
+if [ -d "$HEDEF/usr/share" ]; then
+  mkdir -p "$HEDEF/usr/share/backgrounds/0xOS" "$HEDEF/usr/share/0xOS" "$HEDEF/usr/share/pixmaps" \
+           "$HEDEF/usr/share/glib-2.0/schemas" "$HEDEF/usr/local/bin" "$HEDEF/etc/0xOS"
+  cp -r /usr/share/backgrounds/0xOS/. "$HEDEF/usr/share/backgrounds/0xOS/" 2>/dev/null || true
+  cp /usr/share/0xOS/logo.png "$HEDEF/usr/share/0xOS/" 2>/dev/null || true
+  cp /usr/share/pixmaps/0xOS.png "$HEDEF/usr/share/pixmaps/" 2>/dev/null || true
+  cp /usr/share/glib-2.0/schemas/10-0xos.gschema.override "$HEDEF/usr/share/glib-2.0/schemas/" 2>/dev/null || true
+  cp /usr/local/bin/0x-* "$HEDEF/usr/local/bin/" 2>/dev/null || true
+  cp /etc/0xOS/catalog.json "$HEDEF/etc/0xOS/catalog.json" 2>/dev/null || true
+  cp /usr/share/0xOS/ding-tr.mo "$HEDEF/usr/share/0xOS/ding-tr.mo" 2>/dev/null || true
+  # [0xos] deposu anlik goruntu hedefe tasinir; yoksa kurulu sistemde
+  # file:///usr/share/0xOS/repo kirik kalir ve 0xos paketleri cozulmez
+  if [ -d /usr/share/0xOS/repo ]; then
+    cp -r /usr/share/0xOS/repo "$HEDEF/usr/share/0xOS/repo" 2>/dev/null || echo "[0x-install] UYARI: depo kopyalanamadi" >&2
+  fi
+  # Fatih Kalem agaci hedefe tasinir (dosya kopyasi; kurulu sistemde de kalem calisir)
+  if [ -d /usr/share/fatih-kalem ]; then
+    mkdir -p "$HEDEF/usr/share/fatih-kalem" "$HEDEF/usr/bin" "$HEDEF/usr/share/applications"
+    cp -r /usr/share/fatih-kalem/. "$HEDEF/usr/share/fatih-kalem/" 2>/dev/null || true
+    cp /usr/bin/fatih-kalem "$HEDEF/usr/bin/" 2>/dev/null || true
+    cp /usr/share/applications/fatih-kalem.desktop "$HEDEF/usr/share/applications/" 2>/dev/null || true
+    for s in 16 24 32 48 256; do
+      if [ -f "/usr/share/icons/hicolor/${s}x${s}/apps/fatih-kalem.png" ]; then
+        mkdir -p "$HEDEF/usr/share/icons/hicolor/${s}x${s}/apps"
+        cp "/usr/share/icons/hicolor/${s}x${s}/apps/fatih-kalem.png" "$HEDEF/usr/share/icons/hicolor/${s}x${s}/apps/" 2>/dev/null || true
+      fi
+    done
+  fi
+  chmod +x "$HEDEF/usr/local/bin/0x-"* 2>/dev/null || true
+  echo "[0x-install] marka dosyaları taşındı"
+  arch-chroot "$HEDEF" glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+  arch-chroot "$HEDEF" pacman -S --needed --noconfirm gnome-shell-extension-dash-to-panel gnome-shell-extension-desktop-icons-ng papirus-icon-theme 2>/dev/null || echo "[0x-install] UYARI: uzantı paketleri kurulamadı (internet?)" >&2
+  for u in $(ls "$HEDEF/home" 2>/dev/null); do
+    [ "$u" = "lost+found" ] && continue
+    arch-chroot "$HEDEF" sudo -u "$u" dbus-run-session -- gsettings set org.gnome.shell enabled-extensions "['0xos-theme@0xos', 'dash-to-panel@jderose9.github.com', 'ding@rastersoft.com']" 2>/dev/null || true
+    for d in 0xOS-Kur.desktop Ayarlar.desktop Bilgisayar.desktop; do
+      [ -f "/etc/skel/Desktop/$d" ] && cp "/etc/skel/Desktop/$d" "$HEDEF/home/$u/Desktop/$d" 2>/dev/null || true
+    done
+    arch-chroot "$HEDEF" chown -R "$u:$u" "/home/$u/Desktop" 2>/dev/null || true
+  done
+  echo "[0x-install] marka katmani tamam"
+fi
+echo "Kurulum bitti. Seçili uygulamalar ilk açılışta kurulacak."

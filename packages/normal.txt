@@ -9,6 +9,8 @@ audacity
 gnome-mahjongg
 gnome-mines
 gnome-software
+deja-dup
+firewalld
 hunspell
 hunspell-tr
 hyphen-tr

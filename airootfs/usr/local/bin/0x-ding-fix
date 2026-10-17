@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+# 0x-ding-fix - DING davranis yamalari (paket dosyasina calisma-aninda uygulanir;
+# paket guncellemesi geri alirsa bir sonraki giriste tekrar uygulanir).
+# Yama: Tumunu Sec ozel simgeleri de secsin (Ev/Cop/Bilgisayar/baslatici).
+# Silme korumasi upstream'de ayridir (checkIfSpecialFilesAreSelected) - bu yama
+# yalnizca SECIM gorunumunu etkiler, silmeyi degistirmez.
+import os
+import sys
+
+DJ = "/usr/share/gnome-shell/extensions/ding@rastersoft.com/app"
+JOBS = [
+    ("fileItem.js",
+     "    get isAllSelectable() {\n        return this._fileExtra == Enums.FileType.NONE;\n    }",
+     "    get isAllSelectable() {\n        return true;\n    }"),
+    ("stackItem.js",
+     "    get isAllSelectable() {\n        return false;\n    }",
+     "    get isAllSelectable() {\n        return true;\n    }"),
+]
+
+changed = 0
+for name, old, new in JOBS:
+    p = os.path.join(DJ, name)
+    try:
+        s = open(p, encoding="utf-8").read()
+    except Exception:
+        print("atlandi (yok): %s" % name)
+        continue
+    c = s.count(old)
+    if c == 0:
+        print("hazir: %s" % name)
+        continue
+    open(p, "w", encoding="utf-8").write(s.replace(old, new))
+    print("degistirildi: %s (%dx)" % (name, c))
+    changed += 1
+sys.exit(0)

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# 0x-sinav - sinav kilit modu (TEMEL kilit; gozetmen yerine gecmez!)
+# kullanim: 0x-sinav ac | kapat | durum
+set -u
+kilit() { gsettings set org.gnome.desktop.lockdown "$1" true; }
+acik()  { gsettings set org.gnome.desktop.lockdown "$1" false; }
+case "${1:-durum}" in
+  ac)
+    kilit disable-command-line
+    kilit disable-application-handling
+    kilit disable-user-switching
+    echo "0x-sinav: AÇIK (temel kilit). Gözetmen şart! Kapat: 0x-sinav kapat"
+    ;;
+  kapat)
+    acik disable-command-line
+    acik disable-application-handling
+    acik disable-user-switching
+    echo "0x-sinav: kapali."
+    ;;
+  durum)
+    gsettings get org.gnome.desktop.lockdown disable-command-line
+    gsettings get org.gnome.desktop.lockdown disable-application-handling
+    gsettings get org.gnome.desktop.lockdown disable-user-switching
+    ;;
+  *) echo "kullanim: 0x-sinav ac | kapat | durum" ;;
+esac

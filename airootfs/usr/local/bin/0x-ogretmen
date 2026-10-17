@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# 0x-ogretmen - ogretmen hesabi ac (sifreli, yonetici)
+set -u
+[ "$EUID" -eq 0 ] || exec sudo -E "$0" "$@"
+read -p "Kullanıcı adı (örn. öğretmen): " K
+[ -n "$K" ] || { echo "bos olmaz"; exit 1; }
+id "$K" >/dev/null 2>&1 && { echo "boyle bir kullanici var"; exit 1; }
+read -p "Tam ad (bos olabilir): " AD
+if [ -n "$AD" ]; then
+  useradd -m -c "$AD" -G wheel,audio,video "$K" || exit 1
+else
+  useradd -m -G wheel,audio,video "$K" || exit 1
+fi
+echo "Şifre belirle ($K):"
+passwd "$K" || exit 1
+echo "Tamam: $K (cikis yap, giris ekranindan sec)"

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# 0x-tahta-tani - akilli tahta tek-seferlik tani toplama (okulda 1 dk, evde analiz)
+# Kullanim (tahtada canli oturumda, terminal):
+#   sudo 0x-tahta-tani
+# Cikti: /tmp/0x-tahta-tani.tar.gz (+ yazilabilir USB gorurse oraya da kopyalar)
+# Eve getir: tar icindeki tani.txt + loglar
+set -u
+D=/tmp/0x-tahta-tani
+rm -rf "$D"; mkdir -p "$D"
+T="$D/tani.txt"
+: > "$T"
+
+S() { echo "===== $1 =====" >> "$T"; shift; "$@" >> "$T" 2>&1; echo "" >> "$T"; }
+
+# canli kullanici (gnome ayarlari onun otobusunden okunur)
+LU=${SUDO_USER:-$(whoami 2>/dev/null)}
+[ "$LU" = "root" ] && LU=live
+id "$LU" >/dev/null 2>&1 || LU=$(whoami 2>/dev/null)
+UG() { echo "===== $1 =====" >> "$T"; shift; sudo -u "$LU" "$@" >> "$T" 2>&1 || echo "(gnome okunamadi)" >> "$T"; echo "" >> "$T"; }
+
+echo "[tani] sistem..." 
+S uname  uname -r
+S disk-mi  findmnt -n -o SOURCE /
+S evler  ls /home
+S secim  cat /etc/0xOS/desktop
+S surum  cat /etc/0xOS/version
+S build  cat /etc/0xOS/build-info
+
+echo "[tani] ram..."
+S free  free -h
+S swap  swapon --show
+S kok-doluluk  df -h /
+S ram-canavari  ps aux --sort=-%mem
+S boot-sure  systemd-analyze
+S boot-suc  systemd-analyze blame
+
+echo "[tani] donanim..."
+S lsusb  lsusb
+S pci  lspci -nn
+S giris-cihaz  libinput list-devices
+S moduller  lsmod
+
+echo "[tani] cekirdek mesaji (dokunmatik+ag)..."
+{ echo "===== dmesg =====" >> "$T"; dmesg 2>/dev/null | grep -iE 'touch|hid|egalax|eeti|eeti|wacom|input|usb|eth|r816|firmware|fail|error|denied' | tail -50 >> "$T" 2>&1; echo "" >> "$T"; }
+
+echo "[tani] ag..."
+S baglanti  ip link
+S rota  ip route
+S nm  nmcli dev status
+S dns  cat /etc/resolv.conf
+S ping-ip  ping -c2 -W3 8.8.8.8
+S ping-ad  ping -c2 -W3 google.com
+S dns-cozum  getent hosts google.com
+
+echo "[tani] gnome..."
+UG uzantilar  gnome-extensions list --enabled
+UG renk  gsettings get org.gnome.desktop.interface color-scheme
+UG gtk  gsettings get org.gnome.desktop.interface gtk-theme
+UG arcmenu  dconf dump /org/gnome/shell/extensions/arcmenu/
+
+echo "[tani] paketler..."
+S cosmic  pacman -Qg cosmic
+S nmap  pacman -Q nmap
+
+echo "[tani] loglar..."
+for f in /tmp/0x-kurulum.log /tmp/0xos-defaults.log; do
+  [ -f "$f" ] && cp "$f" "$D/" 2>/dev/null || true
+done
+[ -d /var/log/0xOS ] && cp -r /var/log/0xOS "$D/var-log-0xOS" 2>/dev/null || true
+{ echo "===== journal-hata ====="; journalctl -p err -b 2>/dev/null | tail -30; } >> "$T" 2>&1
+
+tar -czf /tmp/0x-tahta-tani.tar.gz -C /tmp 0x-tahta-tani 2>/dev/null
+echo "[tani] bitti: /tmp/0x-tahta-tani.tar.gz"
+ls -lh /tmp/0x-tahta-tani.tar.gz
+for m in /run/media/*/* /media/*; do
+  [ -d "$m" ] && [ -w "$m" ] && cp /tmp/0x-tahta-tani.tar.gz "$m/" 2>/dev/null && echo "[tani] kopyalandı: $m/0x-tahta-tani.tar.gz"
+done
+echo "[tani] bu dosyayı eve getir."

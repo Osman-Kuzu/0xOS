@@ -1,6 +1,6 @@
 # 0xOS deposu: GNOME kabuk temasi (hizli ayar dugmesi + gecis animasyonu)
 pkgname=0xos-shell-theme
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS GNOME kabuk temasi"
 arch=('any')

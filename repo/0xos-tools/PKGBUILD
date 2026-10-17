@@ -1,6 +1,6 @@
 # 0xOS deposu: 0x-* araclari + uygulama katalogu
 pkgname=0xos-tools
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="0xOS yardimci araclari ve uygulama katalogu"
 arch=('any')
@@ -14,7 +14,7 @@ package() {
   S="${REPO_SRC:-/media/sf_0xOS}"
   for t in 0xlive 0xopsec 0x-autotune 0x-device-choose 0xfind 0xfind-wofi \
            0x-install 0x-setup 0x-setup-gtk 0x-settings 0x-settings-hub \
-           0x-apps 0xboard 0xctl 0xdesktop 0xeba 0xeokul 0x-firstboot 0x-karart; do
+           0x-apps 0xboard 0xctl 0xdesktop 0xeba 0xeokul 0x-firstboot 0x-karart 0x-tahta-panel 0x-masa 0x-indir 0x-ogretmen 0x-sinav 0x-misafir; do
     install -Dm755 "$A/usr/local/bin/$t" "$pkgdir/usr/local/bin/$t"
   done
   install -Dm644 "$S/apps/catalog.json" "$pkgdir/etc/0xOS/catalog.json"

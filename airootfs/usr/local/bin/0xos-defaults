@@ -6,8 +6,8 @@ dw(){ dconf write "$1" "$2" >/dev/null 2>&1 || true; }
 # duvar kagidi: sadece ilk giriste varsayilan; sonra kullanicinin secimine saygi.
 # yakinlastirma/siyah zemin HER giriste zorunlu (her resimde bosluksuz dolgu).
 if [ ! -f "$HOME/.config/0xos-wall-done" ]; then
-  g org.gnome.desktop.background picture-uri "file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg"
-  g org.gnome.desktop.background picture-uri-dark "file:///usr/share/backgrounds/0xOS/wall-doga-orman.jpg"
+  g org.gnome.desktop.background picture-uri "file:///usr/share/backgrounds/0xOS/wall-0xos.png"
+  g org.gnome.desktop.background picture-uri-dark "file:///usr/share/backgrounds/0xOS/wall-0xos.png"
   mkdir -p "$HOME/.config" 2>/dev/null || true
   touch "$HOME/.config/0xos-wall-done" 2>/dev/null || true
 fi
@@ -29,7 +29,7 @@ g org.gnome.desktop.screensaver idle-activation-enabled false
 # uzantilar: tema dugmesi + taskbar + masaustu ikonlari (ArcMenu kapali: logo show-apps'ta)
 # NOT: taban listesi 3 bilinen UUID'yi icerir; dongu yalnizca EK uzerine yazar,
 # boylece algilama patlasa bile etkin uzanti KAYBETMEYIZ (gschema default'u da ayni).
-EX="['0xos-theme@0xos', 'dash-to-panel@jderose9.github.com', 'ding@rastersoft.com'"
+EX="['0xos-theme@0xos', 'dash-to-panel@jderose9.github.com', 'ding@rastersoft.com', 'arcmenu@arcmenu.com'"
 for m in /usr/share/gnome-shell/extensions/*/metadata.json; do
   [ -f "$m" ] || continue
   u=$(grep -o '"uuid"[[:space:]]*:[[:space:]]*"[^"]*"' "$m" 2>/dev/null | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
@@ -46,6 +46,9 @@ g org.gnome.shell enabled-extensions "$EX"
   ls /usr/share/gnome-shell/extensions/ 2>/dev/null
   gnome-extensions enable 0xos-theme@0xos 2>&1 || true
   gnome-extensions enable dash-to-panel@jderose9.github.com 2>&1 || true
+  gnome-extensions enable arcmenu@arcmenu.com 2>&1 || true
+  # ArcMenu Win10 duzeni (en iyi tahmin; tutmazsa zararsiz - Eklentiler app 20sn)
+  dw /org/gnome/shell/extensions/arcmenu/menu-layout "'windows-10'"
   gnome-extensions disable arcmenu@arcmenu.com 2>&1 || true
   for m in /usr/share/gnome-shell/extensions/*/metadata.json; do
     [ -f "$m" ] || continue
@@ -82,8 +85,13 @@ if [ -d "$HOME/Desktop" ]; then
   gio set "$HOME/Desktop" metadata::trusted true 2>/dev/null || true
 fi
 
+# dokunmatikte ekran klavyesi otomatik acilir (ETA Klavye dengi)
+g org.gnome.desktop.a11y.applications screen-keyboard-enabled true
+
 # yazilim magazasinin arka planda indirme yapmasi kapali (RAM/CPU)
 g org.gnome.software download-updates false
+# cokuntu sonrasi kaldigin yerden: oturum geri yukleme acik
+g org.gnome.SessionManager auto-save-session true
 
 # canli/kurulu pacman.conf: multilib + gomulu [0xos] deposu (idempotent, root varsa)
 if ! grep -q '^\[0xos\]' /etc/pacman.conf 2>/dev/null; then
@@ -94,17 +102,64 @@ if ! grep -q '^\[0xos\]' /etc/pacman.conf 2>/dev/null; then
 fi
 # hostname cozumleme uyarisini onle (sudo: unable to resolve host)
 grep -q 0xos /etc/hosts 2>/dev/null || echo "127.0.1.1 0xos.localdomain 0xos" | sudo -n tee -a /etc/hosts >/dev/null 2>&1 || true
+# MEB okul agi sertifikasi: capalardaysa sistem deposuna isle (Firefox/Chromium/pacman HTTPS)
+if [ -f /etc/ca-certificates/trust-source/anchors/meb-kurum.crt ]; then
+  sudo -n update-ca-trust extract 2>/dev/null || sudo -n trust extract-compat 2>/dev/null || true
+fi
 
-# en sekmeler: Kur + Tarayici + Dosya + Terminal + Ayarlar
-g org.gnome.shell favorite-apps "['0x-install.desktop','firefox.desktop','org.gnome.Nautilus.desktop','org.gnome.Terminal.desktop','org.gnome.Settings.desktop']"
+# wireshark grubu: canli kullanici yakalama yapabilsin (grup varsa)
+if getent group wireshark >/dev/null 2>&1; then
+  sudo -n usermod -aG wireshark "$USER" 2>/dev/null || true
+fi
+# en sekmeler: Kur + Tahta + Tarayici + Dosya + Terminal + Ayarlar
+g org.gnome.shell favorite-apps "['0x-install.desktop','0x-tahta-panel.desktop','firefox.desktop','fatih-kalem.desktop','org.gnome.Nautilus.desktop','org.gnome.Terminal.desktop','org.gnome.Settings.desktop']"
 
+# DING davranis + Turkce yamalari (calisma aninda; paket dosyalari build'de
+# airootfs ile cakistigi icin buradan uygulanir). Degisiklik olduysa uzanti
+# tek seferde yeniden yuklenir.
+DING_RELOAD=0
+sudo -n /usr/local/bin/0x-ding-fix >/tmp/0x-ding-fix.log 2>&1 || true
+grep -q "degistirildi" /tmp/0x-ding-fix.log 2>/dev/null && DING_RELOAD=1 || true
+if [ -f /usr/share/0xOS/ding-tr.mo ] && [ -f /usr/share/locale/tr/LC_MESSAGES/ding.mo ]; then
+  if ! cmp -s /usr/share/0xOS/ding-tr.mo /usr/share/locale/tr/LC_MESSAGES/ding.mo; then
+    if sudo -n cp /usr/share/0xOS/ding-tr.mo /usr/share/locale/tr/LC_MESSAGES/ding.mo 2>/dev/null; then
+      echo "[defaults] DING TR uygulandi" >> /tmp/0xos-defaults.log 2>&1 || true
+      DING_RELOAD=1
+    else
+      echo "[defaults] DING TR kopyalanamadi (yetki?)" >> /tmp/0xos-defaults.log 2>&1 || true
+    fi
+  else
+    echo "[defaults] DING TR zaten guncel" >> /tmp/0xos-defaults.log 2>&1 || true
+  fi
+else
+  echo "[defaults] DING TR kaynagi yok (build adimi atlanmis olabilir)" >> /tmp/0xos-defaults.log 2>&1 || true
+fi
+if [ "$DING_RELOAD" -eq 1 ]; then
+  echo "[defaults] DING uzanti yeniden yukleniyor" >> /tmp/0xos-defaults.log 2>&1 || true
+  gnome-extensions disable ding@rastersoft.com 2>/dev/null || true
+  sleep 1
+  gnome-extensions enable ding@rastersoft.com 2>/dev/null || true
+fi
 # teshis: gerceklesen degerleri loga dok (uzaktan teshis icin)
 {
   echo "--- effective ---"
   gsettings get org.gnome.desktop.background picture-uri 2>&1
   gsettings get org.gnome.desktop.background picture-options 2>&1
   gsettings get org.gnome.desktop.wm.preferences button-layout 2>&1
+  dconf dump /org/gnome/shell/extensions/arcmenu/ 2>&1 | head -40 || true
   xrandr 2>/dev/null | grep -w connected || true
   free -h 2>/dev/null | head -2 || true
 } >> /tmp/0xos-defaults.log 2>&1 || true
+# siber surum: EBA yok, guvenlik duvarini ac (gelen baglanti kapali, giden serbest)
+# + MAC randomizasyonu (okul aginda iz birakma; captive portal takilirsa kapat)
+if grep -q siber /etc/0xOS/edition 2>/dev/null; then
+  sudo -n systemctl enable --now firewalld 2>/dev/null || true
+  sudo -n mkdir -p /etc/NetworkManager/conf.d 2>/dev/null || true
+  printf '[device]\nwifi.scan-rand-mac-address=yes\n[connection]\nwifi.cloned-mac-address=random\nethernet.cloned-mac-address=random\n' | sudo -n tee /etc/NetworkManager/conf.d/0xos-opsec.conf >/dev/null 2>&1 || true
+fi
+# kalici teshis loglari: /tmp reboot'ta ucar, /var/log/0xOS kalmaz
+sudo -n mkdir -p /var/log/0xOS 2>/dev/null || true
+for lf in /tmp/0xos-defaults.log /tmp/0x-kurulum.log; do
+  [ -f "$lf" ] && sudo -n cp "$lf" /var/log/0xOS/ 2>/dev/null || true
+done
 exit 0

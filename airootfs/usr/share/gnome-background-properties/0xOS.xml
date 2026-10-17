@@ -1,6 +1,12 @@
-﻿<?xml version="1.0"?>
+<?xml version="1.0"?>
 <!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
 <wallpapers>
+  <wallpaper>
+    <name>0xOS</name>
+    <filename>/usr/share/backgrounds/0xOS/wall-0xos.png</filename>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+  </wallpaper>
   <wallpaper>
     <name>0xOS Orman</name>
     <filename>/usr/share/backgrounds/0xOS/wall-doga-orman.jpg</filename>

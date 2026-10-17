@@ -1,6 +1,6 @@
 # 0xOS deposu: EBA web uygulamasi (katalog: 0xeba-webapp)
 pkgname=0xeba-webapp
-pkgver=17
+pkgver=24
 pkgrel=1
 pkgdesc="EBA kiosk kisayolu"
 arch=('any')

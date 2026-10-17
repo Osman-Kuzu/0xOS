@@ -1,4 +1,4 @@
-﻿{
+{
   "version": "0.1",
   "note": "logo.png/svg koy: apps/icons/<id>.svg — sen logo hazırlarken biz placeholder kullanıyoruz. assets/logo.svg bekliyoruz.",
   "categories": [
@@ -29,7 +29,7 @@
     },
     {
       "id": "sec",
-      "tr": "Siber Guvenlik",
+      "tr": "Siber Güvenlik",
       "en": "Security",
       "icon": "apps/icons/sec.svg",
       "apps": [

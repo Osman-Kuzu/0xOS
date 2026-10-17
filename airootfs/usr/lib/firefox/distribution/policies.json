@@ -7,6 +7,9 @@
     "Bookmarks": [
       {"Title": "EBA", "URL": "https://www.eba.gov.tr/", "Placement": "toolbar"},
       {"Title": "MEB", "URL": "https://www.meb.gov.tr/", "Placement": "toolbar"}
-    ]
+    ],
+    "Certificates": {
+      "Install": ["/etc/ca-certificates/trust-source/anchors/meb-kurum.crt"]
+    }
   }
 }
