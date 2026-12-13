@@ -1,7 +1,7 @@
 # 0xOS deposu: logo, duvar kagitlari, arka plan tanimlari
 # kaynaklar paylasim klasorunden alinir (tek dogruluk kaynagi): REPO_SRC=/media/sf_0xOS
 pkgname=0xos-branding
-pkgver=24
+pkgver=25
 pkgrel=1
 pkgdesc="0xOS logosu, duvar kagitlari ve arka plan tanimlari"
 arch=('any')

@@ -69,3 +69,34 @@ xf86-input-libinput
 xf86-input-evdev
 xorg-xinput
 xf86-input-wacom
+firefox-i18n-tr
+libreoffice-still-tr
+thunderbird-i18n-tr
+
+# --- v27: masaustu ortamlari (cevrimdisi "Kur" icin ISO'ya gomulu) ---
+# xfce4, lxqt, mate grup adlaridir (paket JSON groups alani dogruladi)
+plasma-desktop
+cinnamon
+xfce4
+lxqt
+budgie-desktop
+mate
+cosmic-session
+hyprland
+# pantheon-session cikarildi (v27): gala->mutter49 uyumluluk paketi GNOME 51
+# mutter'iyla cakisiyor (ayni pacman isleminde kurulamaz); upstream duzelince doner
+
+# --- v27: sihirbaz/siber setten cevrimdisi eksik kalanlar ---
+# (burpsuite + gromit-mpx AUR'da: gomulemez, cevrimdisi atlanir)
+deja-dup
+firewalld
+mat2
+keepassxc
+onionshare
+metasploit
+vulkan-intel
+vulkan-radeon
+intel-media-driver
+virtualbox-guest-utils
+gst-plugins-ugly
+gst-libav

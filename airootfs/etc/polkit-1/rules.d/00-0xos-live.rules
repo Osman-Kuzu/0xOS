@@ -1,0 +1,8 @@
+// 0xOS v28: canli oturum polkit sifresiz.
+// Authenticate ekranindan sifre istenmez (parola: sadece acil durumda, "0xos").
+// Kurulu sistemde "live" kullanici yok -> kural etkisiz, sifre sorulmaya devam eder.
+polkit.addRule(function(action, subject) {
+  if (subject.user == "live" && (subject.local == true || subject.active == true)) {
+    return polkit.Result.YES;
+  }
+});

@@ -4,6 +4,9 @@
 # msgfmt ile derleyip ISO profiline gomulu .mo olarak yazar
 # (airootfs katmani paket dosyasini ezer).
 # Ag/arac eksikliginde sessiz gecer; build'i ASLA bozmaz (cikis her zaman 0).
+# Parser CERRAHIDIR: dolgular satir-duzeyde yapilir; cogul girdiler
+# (msgid_plural) ve baslik bolumu oldugu gibi aktarilir (onceki parser
+# msgid_plural'i msgid sanip dosyayi bozabiliyordu).
 import os
 import shutil
 import subprocess
@@ -20,6 +23,19 @@ FIX = {
     "Change Background…": "Arka Planı Değiştir…",
     "Desktop Icons Settings": "Masaüstü Simgeleri Ayarları",
     "Display Settings": "Ekran Ayarları",
+    "New Folder": "Yeni Klasör",
+    "Properties": "Özellikler",
+    "Open in Terminal": "Terminalde Aç",
+    "Open With…": "Birlikte Aç…",
+    "Rename…": "Yeniden Adlandır…",
+    "Cut": "Kes",
+    "Copy": "Kopyala",
+    "Delete": "Sil",
+    "Create Link": "Bağlantı Oluştur",
+    "Move to…": "Taşı…",
+    "Copy to…": "Kopyala…",
+    "Open in New Window": "Yeni Pencerede Aç",
+    "Empty Trash…": "Çöp Kutusunu Boşalt…",
 }
 
 def norm(s):
@@ -42,6 +58,69 @@ def unpo(s):
 
 def poesc(s):
     return '"%s"' % (s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n"))
+
+def fill_po(path):
+    # satir-duzeyi dolgu; her sey oldugu gibi, yalniz BOS hedefler degisir
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    out = []
+    i = 0
+    n = len(lines)
+    filled = 0
+    while i < n:
+        ln = lines[i]
+        if ln.startswith("msgid_plural"):
+            # cogul girdi: dokunma, bosluk satirina kadar oldugu gibi aktar
+            while i < n and lines[i].strip() != "":
+                out.append(lines[i]); i += 1
+            continue
+        if ln.startswith("msgid"):
+            parts = [unpo(ln[5:])]
+            j = i + 1
+            while j < n and lines[j].startswith('"'):
+                parts.append(unpo(lines[j])); j += 1
+            msgid_full = "".join(parts)
+            cur = []
+            k = j
+            if k < n and lines[k].startswith("msgstr"):
+                cs = k; k += 1
+                while k < n and lines[k].startswith('"'):
+                    k += 1
+                cur = lines[cs:k]
+            nxt = k
+            key = norm(msgid_full)
+            if cur:
+                cur_str = unpo(cur[0][7:]) + "".join(unpo(x) for x in cur[1:])
+            else:
+                cur_str = None
+            if key in FIXN and cur_str is not None and cur_str.strip() == "":
+                # doldur; ustteki fuzzy yorumlarini dusur (fuzzy ceviri yok sayilir)
+                w = len(out) - 1
+                while w >= 0 and out[w].startswith("#"):
+                    if "fuzzy" in out[w]:
+                        out[w] = None
+                    w -= 1
+                out = [x for x in out if x is not None]
+                out.append(ln)
+                out.extend(lines[i + 1:j])
+                out.append("msgstr %s" % poesc(FIXN[key]))
+                filled += 1
+            else:
+                out.append(ln)
+                out.extend(lines[i + 1:j])
+                out.extend(cur)
+            i = nxt
+            continue
+        if ln.strip() == "":
+            if out and out[-1] != "":
+                out.append("")
+            i += 1
+            continue
+        out.append(ln)
+        i += 1
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out))
+    return filled
 
 def main():
     if len(sys.argv) < 2:
@@ -77,53 +156,7 @@ def main():
         if r.returncode != 0 or not os.path.isfile(po_path):
             warn("msgunfmt basarisiz")
             return 0
-        with open(po_path, encoding="utf-8") as f:
-            lines = f.read().split("\n")
-        entries = []
-        comments, msgid, msgstr, in_what = [], None, None, None
-        def push():
-            if msgid is not None:
-                entries.append({"c": comments[:], "id": msgid, "str": msgstr or "",
-                                "fuzzy": any("fuzzy" in c for c in comments)})
-        for ln in lines + [""]:
-            if ln.startswith("#"):
-                if msgid is not None and msgstr is not None:
-                    push()
-                    comments, msgid, msgstr = [], None, None
-                comments.append(ln)
-            elif ln.startswith("msgid"):
-                if msgid is not None and msgstr is not None:
-                    push()
-                    comments, msgid, msgstr = [], None, None
-                in_what = "id"
-                msgid = unpo(ln[5:])
-            elif ln.startswith("msgstr"):
-                in_what = "str"
-                msgstr = unpo(ln[6:])
-            elif ln.startswith('"') and in_what:
-                if in_what == "id":
-                    msgid = (msgid or "") + unpo(ln)
-                else:
-                    msgstr = (msgstr or "") + unpo(ln)
-            elif ln.strip() == "":
-                if msgid is not None:
-                    push()
-                    comments, msgid, msgstr, in_what = [], None, None, None
-        filled = 0
-        for e in entries:
-            if e["id"] == "":
-                continue
-            key = norm(e["id"])
-            if key in FIXN and e["str"].strip() == "":
-                e["str"] = FIXN[key]
-                e["c"] = [c for c in e["c"] if "fuzzy" not in c]
-                filled += 1
-        with open(po_path, "w", encoding="utf-8") as f:
-            for e in entries:
-                for c in e["c"]:
-                    f.write(c + "\n")
-                f.write("msgid %s\n" % poesc(e["id"]))
-                f.write("msgstr %s\n\n" % poesc(e["str"]))
+        filled = fill_po(po_path)
         parent = os.path.dirname(target)
         if parent:
             os.makedirs(parent, exist_ok=True)

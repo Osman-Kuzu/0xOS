@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=0xOS Güncelleme Kontrolü
+Comment=Oturum açılışında yeni sürüm sessiz kontrol
+Exec=0x-guncelle --notify
+Icon=software-update-available
+X-GNOME-Autostart-enabled=true

@@ -4,32 +4,33 @@
 # Yama: Tumunu Sec ozel simgeleri de secsin (Ev/Cop/Bilgisayar/baslatici).
 # Silme korumasi upstream'de ayridir (checkIfSpecialFilesAreSelected) - bu yama
 # yalnizca SECIM gorunumunu etkiler, silmeyi degistirmez.
+# Sablon REGEX'tir: girinti/govde metni degisse bile yakalar; idempotenttir
+# (tekrar kosusta 'hazir' basar, DING bosuna yeniden yuklenmez).
 import os
+import re
 import sys
 
 DJ = "/usr/share/gnome-shell/extensions/ding@rastersoft.com/app"
-JOBS = [
-    ("fileItem.js",
-     "    get isAllSelectable() {\n        return this._fileExtra == Enums.FileType.NONE;\n    }",
-     "    get isAllSelectable() {\n        return true;\n    }"),
-    ("stackItem.js",
-     "    get isAllSelectable() {\n        return false;\n    }",
-     "    get isAllSelectable() {\n        return true;\n    }"),
-]
+BLOCK = re.compile(r"(get\s+isAllSelectable\s*\(\s*\)\s*\{)[^{}]*?return[^;]*;", re.DOTALL)
+DONE = re.compile(r"get\s+isAllSelectable\s*\(\s*\)\s*\{[^{}]*?return\s+true\s*;", re.DOTALL)
 
-changed = 0
-for name, old, new in JOBS:
+for name in ("fileItem.js", "stackItem.js"):
     p = os.path.join(DJ, name)
     try:
         s = open(p, encoding="utf-8").read()
     except Exception:
         print("atlandi (yok): %s" % name)
         continue
-    c = s.count(old)
-    if c == 0:
+    if DONE.search(s):
         print("hazir: %s" % name)
         continue
-    open(p, "w", encoding="utf-8").write(s.replace(old, new))
-    print("degistirildi: %s (%dx)" % (name, c))
-    changed += 1
+    if not BLOCK.search(s):
+        print("atlandi (sablon yok): %s" % name)
+        continue
+    s2 = BLOCK.sub(lambda m: m.group(1) + "\n        return true;", s, count=1)
+    try:
+        open(p, "w", encoding="utf-8").write(s2)
+        print("degistirildi: %s" % name)
+    except Exception:
+        print("atlandi (yazilamadi): %s" % name)
 sys.exit(0)

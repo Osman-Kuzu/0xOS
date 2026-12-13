@@ -24,6 +24,9 @@ S disk-mi  findmnt -n -o SOURCE /
 S evler  ls /home
 S secim  cat /etc/0xOS/desktop
 S surum  cat /etc/0xOS/version
+S os-ad   grep PRETTY_NAME /etc/os-release
+S polkit  bash -c "head -12 /etc/polkit-1/rules.d/00-0xos-live.rules 2>/dev/null || echo '(polkit sifresiz kurali YOK!)'"
+S app-filter  bash -c "grep -l '^OnlyShowIn=' /usr/share/applications/*.desktop 2>/dev/null | wc -l"
 S build  cat /etc/0xOS/build-info
 
 echo "[tani] ram..."
@@ -39,6 +42,17 @@ S lsusb  lsusb
 S pci  lspci -nn
 S giris-cihaz  libinput list-devices
 S moduller  lsmod
+# dokunmatik (v28 - Pardus ETAP hatti): Faz1 IRTOUCH 6615, Faz2 OTD 2621
+S irtouch-usb  bash -c "lsusb | grep -iE '6615|2621|irtouch' || echo '(6615/2621 gorunmuyor)'"
+S touch-lsmod  bash -c "lsmod | grep -iE 'optical|otd' || echo '(OpticalDrv/OtdDrv yuklu degil)'"
+S touch-modinfo  bash -c "modinfo OpticalDrv 2>&1 | head -6; modinfo OtdDrv 2>&1 | head -6"
+S touch-ko-dosya  bash -c "ls -l /lib/modules/$(uname -r)/extra/OpticalDrv.ko /lib/modules/$(uname -r)/extra/OtdDrv.ko 2>/dev/null || echo '(extra .ko yok)'"
+S touch-kit  bash -c "ls -lh /usr/share/0xOS/faz1-touch/ko/*/OpticalDrv.ko /usr/share/0xOS/faz1-touch/ko/*/OtdDrv.ko 2>/dev/null || echo '(kit .ko yok)'"
+S touch-girdi  bash -c "grep -B1 -A3 -iE 'optical|otd|ir touch' /proc/bus/input/devices || echo '(dokunmatik girdi cihazi yok)'"
+S touch-servis  bash -c "systemctl status 'eta-touchdrv@*' --no-pager -l 2>&1 | head -25"
+S touch-daemon  bash -c "pgrep -a OpticalService; pgrep -a OtdTouchServer; echo '(daemon taramasi bitti)'"
+S touch-aygit  bash -c "ls -l /dev/IRTouchOptical* 2>/dev/null || echo '(/dev/IRTouchOptical* yok)'"
+S touch-udev  bash -c "head -12 /etc/udev/rules.d/60-eta-touchdrv.rules 2>/dev/null; ls -l /etc/systemd/system/eta-touchdrv@.service 2>/dev/null || echo '(systemd sablonu yok)'"
 
 echo "[tani] cekirdek mesaji (dokunmatik+ag)..."
 { echo "===== dmesg =====" >> "$T"; dmesg 2>/dev/null | grep -iE 'touch|hid|egalax|eeti|eeti|wacom|input|usb|eth|r816|firmware|fail|error|denied' | tail -50 >> "$T" 2>&1; echo "" >> "$T"; }

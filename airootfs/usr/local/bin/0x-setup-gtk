@@ -98,9 +98,17 @@ class SetupWindow(Gtk.Window):
     TITLES = {"hosgeldin": "Hosgeldin", "sistem": "Sistem", "uygulamalar": "Uygulamalar"}
 
     def __init__(self):
-        super().__init__(title="0xOS Kurulum")
+        super().__init__(title="0xOS Mağaza")
         self.set_default_size(1280, 800)
         self.set_position(Gtk.WindowPosition.CENTER)
+        try:
+            self.set_default_icon_from_file("/usr/share/0xOS/logo.png")
+        except Exception:
+            pass
+        hb = Gtk.HeaderBar()
+        hb.set_show_close_button(True)
+        hb.set_title("0xOS Mağaza")
+        self.set_titlebar(hb)
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         css = Gtk.CssProvider()
         css.load_from_data(CSS)

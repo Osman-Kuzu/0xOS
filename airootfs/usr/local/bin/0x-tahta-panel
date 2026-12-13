@@ -13,6 +13,7 @@ ITEMS = [
     ("Ekran Görüntüsü", "gnome-screenshot -i", "applets-screenshooter"),
     ("Tema", "0x-tema", "preferences-desktop-theme"),
     ("Mağaza", "0x-setup-gtk", "software-center"),
+    ("Güncelle", "0x-guncelle", "software-update-available"),
     ("Terminal", "gnome-terminal", "utilities-terminal"),
 ]
 
@@ -20,12 +21,22 @@ def ac(b, cmd):
     subprocess.Popen(cmd, shell=True)
 
 w = Gtk.Window(title="Tahta Araçları")
-w.set_default_size(780, 440)
+w.set_default_size(780, 460)
 w.set_position(Gtk.WindowPosition.CENTER)
+try:
+    w.set_default_icon_from_file("/usr/share/0xOS/logo.png")
+except Exception:
+    pass
+hb = Gtk.HeaderBar()
+hb.set_show_close_button(True)
+hb.set_title("Tahta Araçları")
+w.set_titlebar(hb)
 css = Gtk.CssProvider()
 css.load_from_data(b"""
 window { background: #0a0a0c; }
-button { background: #141416; color: #f2f2f4; border: 2px solid #2c2c31; border-radius: 18px; font-size: 18px; }
+headerbar, titlebar { background: #141416; color: #f2f2f4; border-bottom: 2px solid #e30613; }
+headerbar label, headerbar button { color: #f2f2f4; }
+button { background: #141416; color: #f2f2f4; border: 2px solid #2c2c31; border-radius: 18px; font-size: 18px; min-height: 116px; }
 button:hover { border-color: #e30613; }
 button:active { background: #e30613; }
 button label { font-size: 16px; font-weight: bold; color: #f2f2f4; }

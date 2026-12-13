@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# 0x-touch-kur - kurulu sistemde dokunmatik surucusunu (OpticalDrv + OtdDrv)
+# kurar: hazir .ko -> extra/; yoksa kaynaktan derler; udev+systemd+suncular
+# eksikse kit'ten tamamlanir. Pardus ETAP resmi hatti (v28).
+# Kullanim: sudo 0x-touch-kur
+set -u
+[ "$EUID" -eq 0 ] || exec sudo -E "$0" "$@"
+KIT=/usr/share/0xOS/faz1-touch
+K=$(uname -r)
+MOD=/lib/modules/$K
+KUR=0
+
+kur_modul() {
+  M="$1"; SRC="$2"
+  if [ -f "$MOD/extra/$M.ko" ] || modinfo "$M" >/dev/null 2>&1; then
+    echo "$M zaten kurulu ($K)."; KUR=$((KUR+1)); return 0
+  fi
+  if [ -f "$KIT/ko/$K/$M.ko" ]; then
+    if install -Dm644 "$KIT/ko/$K/$M.ko" "$MOD/extra/$M.ko"; then
+      depmod -a "$K"
+      echo "$M: hazir .ko kuruldu ($K)."; KUR=$((KUR+1)); return 0
+    fi
+    echo "$M: hazir .ko kopyalanamadi."; return 1
+  fi
+  if [ ! -d "$MOD/build" ]; then
+    echo "$M: hazir .ko yok ve derleme agaci eksik (basliklar yok): sudo pacman -S linux-headers"; return 1
+  fi
+  if [ -d "$SRC" ]; then
+    if make -C "$SRC" KVER="$K" && [ -f "$SRC/$M.ko" ]; then
+      if install -Dm644 "$SRC/$M.ko" "$MOD/extra/$M.ko"; then
+        depmod -a "$K"
+        echo "$M: kaynaktan derlendi ($K)."; KUR=$((KUR+1)); return 0
+      fi
+    fi
+    echo "$M: derleme basarisiz (once: sudo pacman -S --needed base-devel linux-headers)"; return 1
+  fi
+  echo "$M: ne hazir .ko ne kaynak bulundu ($KIT/src)"; return 1
+}
+
+kur_modul OpticalDrv "$KIT/src/touch2/kernelSrc"
+kur_modul OtdDrv "$KIT/src/touch4/kernel"
+
+# Vestel sunuculari + yardimcilar (eksikse kit'ten tamamla)
+for b in OpticalService OtdTouchServer.x86_64 OtdCalibrationTool calibrationTools touchdrv_launcher; do
+  if [ ! -f "/usr/bin/$b" ] && [ -f "$KIT/bin/$b" ]; then
+    install -m744 "$KIT/bin/$b" "/usr/bin/$b" 2>/dev/null || true
+  fi
+done
+[ -f /etc/udev/rules.d/60-eta-touchdrv.rules ] || install -Dm644 "$KIT/60-eta-touchdrv.rules" /etc/udev/rules.d/60-eta-touchdrv.rules 2>/dev/null || true
+[ -f /etc/systemd/system/eta-touchdrv@.service ] || install -Dm644 "$KIT/eta-touchdrv@.service" /etc/systemd/system/eta-touchdrv@.service 2>/dev/null || true
+
+if [ "$KUR" -gt 0 ]; then
+  # v28.1-fix: yalnizca /usr/lib/modules altinda FIILEN VAR OLAN moduller
+  # modules-load'a yazilir; olmayan isim her acilista uyumaz (hatasiz boot)
+  { for m in OpticalDrv OtdDrv; do
+      find /usr/lib/modules -path "*/extra/$m.ko" -print -quit 2>/dev/null | grep -q . && echo "$m"
+    done; } > /etc/modules-load.d/eta-touchdrv.conf
+  modprobe OpticalDrv 2>/dev/null || true
+  modprobe OtdDrv 2>/dev/null || true
+  udevadm control --reload-rules 2>/dev/null || true
+  systemctl daemon-reload 2>/dev/null || true
+  echo "Dokunmatik bilesenleri yerinde; cihaz takilinca eta-touchdrv servisi otomatik baslar."
+  echo "Kontrol: systemctl status 'eta-touchdrv@*'  -  pgrep -a OpticalService"
+else
+  echo "UYARI: hicbir modul kurulamadi. Oneri:"
+  echo "  sudo pacman -S --needed base-devel linux-headers"
+  echo "  sudo 0x-touch-kur"
+  exit 1
+fi

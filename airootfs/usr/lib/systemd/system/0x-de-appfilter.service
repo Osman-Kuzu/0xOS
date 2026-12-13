@@ -1,0 +1,13 @@
+[Unit]
+Description=0xOS v28: masaustune gore uygulama filtresi (icerik D.E. degisince degisir)
+Documentation=man:desktop-file-install
+After=local-fs.target
+Before=gdm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/0x-de-appfilter
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

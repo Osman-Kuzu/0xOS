@@ -31,12 +31,39 @@ case "${1:-yardim}" in
     isim="${3:-kasa}"
     mkdir -p "$KOK/$isim"
     sudo cryptsetup open "$2" "0x-$isim" || exit 1
-    sudo mount "/dev/mapper/0x-$isim" "$KOK/$isim" 2>/dev/null || {
-      sudo mkfs.ext4 -q "/dev/mapper/0x-$isim" || exit 1
-      sudo mount "/dev/mapper/0x-$isim" "$KOK/$isim" || exit 1
-    }
+    if ! sudo mount "/dev/mapper/0x-$isim" "$KOK/$isim" 2>/dev/null; then
+      # v28.1-fix: mount basarisizsa ARTIK SESSIZCE mdfs YOK — veri kaybi imkansiz.
+      # Imza varsa fsck dene; hala olmuyorsa kasa dokunulmadan kapanir.
+      if sudo blkid -p "/dev/mapper/0x-$isim" >/dev/null 2>&1; then
+        msg "dosya sistemi bozuk gorunuyor; fsck deneniyor..."
+        sudo fsck.ext4 -fy "/dev/mapper/0x-$isim" || true
+        if sudo mount "/dev/mapper/0x-$isim" "$KOK/$isim" 2>/dev/null; then
+          :
+        else
+          err "mount hâlâ başarısız — icerik korunuyor, kasa kapatiliyor."
+          err "Bicimlendirme bilincli secimdir:  sudo 0x-vault bicimle $2  (VERI SILINIR)"
+          sudo cryptsetup close "0x-$isim"
+          exit 1
+        fi
+      else
+        msg "bos kasa: ext4 bicimleniyor..."
+        sudo mkfs.ext4 -q "/dev/mapper/0x-$isim" || { sudo cryptsetup close "0x-$isim"; exit 1; }
+        sudo mount "/dev/mapper/0x-$isim" "$KOK/$isim" || { sudo cryptsetup close "0x-$isim"; exit 1; }
+      fi
+    fi
     sudo chown -R "$(id -un):$(id -gn)" "$KOK/$isim"
     msg "açık: $KOK/$isim"
+    ;;
+  bicimle)
+    # v28.1-fix: yeniden bicimlendirme artik ayri, acik adimli komut (veri silme bilincli)
+    [ $# -eq 2 ] || { err "kullanim: 0x-vault bicimle <dosya>"; exit 1; }
+    printf 'UYARI: %s ICINDEKI TUM VERI SILINECEK. Onay: EVET yazin > ' "$2"
+    read -r ONAY
+    [ "$ONAY" = "EVET" ] || { echo "iptal (hicbir sey degmedi)"; exit 1; }
+    sudo cryptsetup open "$2" "0x-bicimle" || exit 1
+    sudo mkfs.ext4 -q "/dev/mapper/0x-bicimle" || { sudo cryptsetup close "0x-bicimle"; exit 1; }
+    sudo cryptsetup close "0x-bicimle"
+    msg "bicimlendi: $2"
     ;;
   kapat)
     isim="${2:-kasa}"

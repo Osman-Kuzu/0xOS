@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# 0x-de-appfilter (v28): masaustu ortamina gore uygulama filtresi.
+# Amac: "Uygulamalar" listesinde SADECE secili D.E.nin uygulamalari gorunsun,
+# ogretmen D.E. degistirdiginde liste ona gore degissin. Ortak uygulamalar
+# (tarayici, ofis, medya...) her ortamda aynen kalir.
+# Yontem: D.E.-sahibi paketlerin .desktop dosyalarina OnlyShowIn=<DE-kodu>
+# satiri eklenir (desktop menu ozelligi). Yazarinin kendiliginden OnlyShowIn/
+# NotShowIn koydugu dosyalara dokunulmaz. Sahipsiz dosyalar filtresiz kalir ve
+# her oturumda gorunur. Boot'ta bir kez calisir; sonuc /run'a yazilir.
+set -u
+APPS=/usr/share/applications
+[ -d "$APPS" ] || exit 0
+command -v pacman >/dev/null 2>&1 || exit 0
+command -v awk >/dev/null 2>&1 || exit 0
+# boot icinde tekrar calismayi onle (reboot'ta /run tmpfs silinir, yeniden kosar)
+DONE=/run/0x-de-appfilter.done
+[ -f "$DONE" ] && exit 0
+
+de_of() {
+  # paket adi -> masaustu OnlyShowIn kodu (XDG_CURRENT_DESKTOP degerleri)
+  case "$1" in
+    *budgie*)        echo Budgie ;;
+    *cosmic*)        echo COSMIC ;;
+    *hyprland*)      echo Hyprland ;;
+    *cinnamon*|*nemo*|*muffin*|*xreader*|*mint*)    echo X-Cinnamon ;;
+    *lxqt*|*qterminal*|*featherpad*|*screengrab*|*pcmanfm-qt*|*lximage*) echo LXQt ;;
+    mate*|*mate-*|*caja*|*pluma*|*marco*|eom|atril) echo MATE ;;
+    *xfce*|*thunar*|*mousepad*|*ristretto*|*parole*|*orage*|*catfish*) echo XFCE ;;
+    *plasma*|*kde*|kf5*|kf6*|*konsole*|*dolphin*|*okular*|*kate*|*kwrite*|*kgpg*|*kompare*|*gwenview*|*spectacle*|*systemsettings*|*partitionmanager*|*kfind*|*kmag*|*kcalc*|*ark*|*kruler*|*ksystemlog*) echo KDE ;;
+    *gnome*|*mutter*|nautilus*) echo GNOME ;;
+    *) echo "" ;;
+  esac
+}
+
+# tek pacman cagrisi: tum .desktop'larin sahipleri (hata satirlari stderr'de)
+OWN=$(pacman -Qo "$APPS"/*.desktop 2>/dev/null)
+
+N=0
+while IFS= read -r line; do
+  case "$line" in *" is owned by "*) ;; *) continue ;; esac
+  f="${line%% is owned by *}"
+  rest="${line#* is owned by }"
+  owner="${rest% *}"   # son alani versiyon olan; onceki alan paket adi
+  [ -f "$f" ] || continue
+  de="$(de_of "$owner")"
+  [ -n "$de" ] || continue
+  grep -q "^OnlyShowIn=" "$f" 2>/dev/null && continue
+  grep -q "^NotShowIn=" "$f" 2>/dev/null && continue
+  # OnlyShowIn satirini [Desktop Entry] bolumune yerlestir:
+  # sonraki [bolum] basliginin hemen oncesi; baska bolum yoksa dosya sonu
+  awk -v code="$de" '
+    { lines[NR]=$0 }
+    /^\[/{ if (entry==1 && target==0) target=NR-1
+           if (/^\[Desktop Entry\]/) entry=1 }
+    END{
+      if (entry==0) { for (i=1;i<=NR;i++) print lines[i]; exit }
+      last=NR
+      if (target==0) target=last
+      for (i=1;i<=target;i++) print lines[i]
+      print "OnlyShowIn=" code
+      for (i=target+1;i<=last;i++) print lines[i]
+    }' "$f" > "$f.tmp" 2>/dev/null || { rm -f "$f.tmp"; continue; }
+  if mv -f "$f.tmp" "$f" 2>/dev/null; then
+    N=$((N+1))
+  fi
+done <<< "$OWN"
+
+update-desktop-database "$APPS" >/dev/null 2>&1 || true
+echo "$N filtreli" > "$DONE"
+exit 0

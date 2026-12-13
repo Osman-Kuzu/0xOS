@@ -1,0 +1,17 @@
+# Optical devices (6615)
+ACTION=="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", RUN+="/usr/bin/systemctl stop eta-touchdrv@optical.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", ATTR{idProduct}=="0084", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@optical.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", ATTR{idProduct}=="0085", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@optical.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", ATTR{idProduct}=="0086", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@optical.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", ATTR{idProduct}=="0087", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@optical.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", ATTR{idProduct}=="0088", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@optical.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", ATTR{idProduct}=="0c20", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@optical.service"
+
+# OTD devices (2621)
+ACTION=="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="2621", RUN+="/usr/bin/systemctl stop eta-touchdrv@otd.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="2621", ATTR{idProduct}=="2201", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@otd.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="2621", ATTR{idProduct}=="4501", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@otd.service"
+# 0xOS: uretici-genis tetikleme (urun kimligi 2621:4501 gibi farkli olsa da servis
+# garantili baslar; ayni vendor'a ait ozel kurallarla cakisnca zararsizdir)
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="2621", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@otd.service"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="6615", TAG+="systemd", ENV{SYSTEMD_WANTS}+="eta-touchdrv@optical.service"

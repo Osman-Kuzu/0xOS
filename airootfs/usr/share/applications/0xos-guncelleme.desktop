@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Güncellemeler
+Comment=0xOS sürüm notları ve sistem güncellemesi
+Exec=0x-guncelle
+Icon=software-update-available
+Categories=System;Network;

@@ -9,6 +9,13 @@ echo "=== 0xOS Kurulum ==="
 archinstall
 # wizard secimlerini kurulu sisteme tasi (tasinmazsa firstboot'un kuracagi hicbir sey olmaz)
 HEDEF="${OX_TARGET:-/mnt/archinstall}"
+# v28.1-fix: archinstall "0 dondu ama hedef yok" durumunda (iptal/uhaf) kurulum
+# bitti demesin — instalasyon gercekten hedef diskte mi diye mandal koy
+if ! [ -d "$HEDEF/etc" ] || ! [ -e "$HEDEF/usr/bin/bash" ]; then
+  echo "[0x-install] HATA: kurulum hedefi yok/eksik ($HEDEF) — archinstall tamamlanmadi."
+  echo "[0x-install] Disk tekrar secilir mi? cikilmazsa: OX_TARGET=/mnt/hedef 0x-install"
+  exit 1
+fi
 if [ -d "$HEDEF/etc" ]; then
   mkdir -p "$HEDEF/etc/0xOS" "$HEDEF/usr/local/bin" "$HEDEF/usr/lib/systemd/system" \
            "$HEDEF/etc/systemd/system/graphical.target.wants"
@@ -20,6 +27,13 @@ if [ -d "$HEDEF/etc" ]; then
   ln -sfn /usr/lib/systemd/system/0xos-firstboot.service \
     "$HEDEF/etc/systemd/system/graphical.target.wants/0xos-firstboot.service" 2>/dev/null || true
   chmod +x "$HEDEF/usr/local/bin/0x-firstboot" 2>/dev/null || true
+  # v28: masaustune gore uygulama filtresi hedefe de tasinir (kurulu sistemde
+  # birden fazla D.E. kuruluysa listeler yine secili icerigini takip eder);
+  # polkit canli kurali TASINMAZ (kurulu sistem gerçek sifre kullanir)
+  mkdir -p "$HEDEF/etc/systemd/system/multi-user.target.wants"
+  cp /usr/lib/systemd/system/0x-de-appfilter.service "$HEDEF/usr/lib/systemd/system/" 2>/dev/null || true
+  ln -sfn /usr/lib/systemd/system/0x-de-appfilter.service \
+    "$HEDEF/etc/systemd/system/multi-user.target.wants/0x-de-appfilter.service" 2>/dev/null || true
   echo "[0x-install] seçimler hedefe taşındı: $HEDEF"
 else
   echo "[0x-install] UYARI: hedef bulunamadi ($HEDEF, OX_TARGET ile degistirilebilir) - seçimler taşınamadı" >&2
@@ -35,11 +49,37 @@ if [ -d "$HEDEF/usr/share" ]; then
   cp /usr/local/bin/0x-* "$HEDEF/usr/local/bin/" 2>/dev/null || true
   cp /etc/0xOS/catalog.json "$HEDEF/etc/0xOS/catalog.json" 2>/dev/null || true
   cp /usr/share/0xOS/ding-tr.mo "$HEDEF/usr/share/0xOS/ding-tr.mo" 2>/dev/null || true
+  cp /usr/share/0xOS/touchegg.conf "$HEDEF/usr/share/0xOS/touchegg.conf" 2>/dev/null || true
+  cp /usr/share/0xOS/world-map.jpg "$HEDEF/usr/share/0xOS/world-map.jpg" 2>/dev/null || true
   # [0xos] deposu anlik goruntu hedefe tasinir; yoksa kurulu sistemde
   # file:///usr/share/0xOS/repo kirik kalir ve 0xos paketleri cozulmez
   if [ -d /usr/share/0xOS/repo ]; then
     cp -r /usr/share/0xOS/repo "$HEDEF/usr/share/0xOS/repo" 2>/dev/null || echo "[0x-install] UYARI: depo kopyalanamadi" >&2
   fi
+  # hedef pacman.conf: [0xos] deposunu bagla + multilib ac (wine 32-bit icin);
+  # yoksa kurulu sistemde 0xsec-tools/0xos paketleri ve wine COZULMEZ
+  if [ -f "$HEDEF/etc/pacman.conf" ]; then
+    grep -q '^\[0xos\]' "$HEDEF/etc/pacman.conf" 2>/dev/null || \
+      printf '\n[0xos]\nSigLevel = Never\nServer = file:///usr/share/0xOS/repo\n' >> "$HEDEF/etc/pacman.conf"
+    if grep -q '^#\[multilib\]' "$HEDEF/etc/pacman.conf" 2>/dev/null; then
+      sed -i '/^#\[multilib\]/{s/^#//;n;s/^#//}' "$HEDEF/etc/pacman.conf"
+      echo "[0x-install] multilib hedefte acildi"
+    fi
+    echo "[0x-install] [0xos] deposu hedefte baglandi"
+  fi
+  # 0xos-defaults otostarti: kurulu sistemde de tema/DING/touchegg fixleri her
+  # giriste uygulansin (sihirbaz otostarti bilerek TASINMAZ - kurulum yapildi)
+  if [ -f /etc/xdg/autostart/0xos-defaults.desktop ]; then
+    mkdir -p "$HEDEF/etc/xdg/autostart"
+    cp /etc/xdg/autostart/0xos-defaults.desktop "$HEDEF/etc/xdg/autostart/" 2>/dev/null || true
+  fi
+  # wheel sifresiz sudo: 0xos-defaults/firstboot sudo -n kullaniyor; canli
+  # deneyimle ayni politika (kiosk/tek-yönetici sabiti; sudoers 0440 olmali).
+  # v28.1: bu nedenle wheel YALNIZCA archinstall ana yoneticisinde kalir —
+  # 0x-ogretmen artik wheel eklemez (ogrenci->root zinciri kapandi).
+  mkdir -p "$HEDEF/etc/sudoers.d"
+  printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' > "$HEDEF/etc/sudoers.d/0xos-nopasswd"
+  chmod 440 "$HEDEF/etc/sudoers.d/0xos-nopasswd"
   # Fatih Kalem agaci hedefe tasinir (dosya kopyasi; kurulu sistemde de kalem calisir)
   if [ -d /usr/share/fatih-kalem ]; then
     mkdir -p "$HEDEF/usr/share/fatih-kalem" "$HEDEF/usr/bin" "$HEDEF/usr/share/applications"
@@ -52,6 +92,47 @@ if [ -d "$HEDEF/usr/share" ]; then
         cp "/usr/share/icons/hicolor/${s}x${s}/apps/fatih-kalem.png" "$HEDEF/usr/share/icons/hicolor/${s}x${s}/apps/" 2>/dev/null || true
       fi
     done
+  fi
+  # Faz 1/2 dokunmatik (v28 - Pardus ETAP resmi hatti): kernel modulleri +
+  # Vestel sunuculari (OpticalService/OtdTouchServer) + udev + systemd kurulu
+  # sisteme aynen tasinir; cihaz takilinca servis otomatik baslar.
+  if [ -d /usr/share/0xOS/faz1-touch ]; then
+    mkdir -p "$HEDEF/usr/share/0xOS/faz1-touch" "$HEDEF/usr/bin" \
+             "$HEDEF/etc/udev/rules.d" "$HEDEF/etc/systemd/system" "$HEDEF/etc/modules-load.d"
+    cp -r /usr/share/0xOS/faz1-touch/. "$HEDEF/usr/share/0xOS/faz1-touch/" 2>/dev/null || true
+    chmod +x "$HEDEF/usr/share/0xOS/faz1-touch/0x-touch-kur" 2>/dev/null || true
+    for b in OpticalService calibrationTools OtdTouchServer.x86_64 OtdCalibrationTool touchdrv_launcher; do
+      [ -f "/usr/bin/$b" ] && cp -f "/usr/bin/$b" "$HEDEF/usr/bin/$b" 2>/dev/null || true
+    done
+    [ -f /etc/udev/rules.d/60-eta-touchdrv.rules ] && cp -f /etc/udev/rules.d/60-eta-touchdrv.rules "$HEDEF/etc/udev/rules.d/" 2>/dev/null || true
+    [ -f /etc/systemd/system/eta-touchdrv@.service ] && cp -f /etc/systemd/system/eta-touchdrv@.service "$HEDEF/etc/systemd/system/" 2>/dev/null || true
+    TKO=0
+    for kv in "$HEDEF"/usr/lib/modules/*; do
+      [ -d "$kv" ] || continue
+      K=$(basename "$kv")
+      OKK=0
+      for m in OpticalDrv OtdDrv; do
+        if [ -f "/usr/share/0xOS/faz1-touch/ko/$K/$m.ko" ]; then
+          mkdir -p "$kv/extra"
+          cp -f "/usr/share/0xOS/faz1-touch/ko/$K/$m.ko" "$kv/extra/$m.ko" 2>/dev/null && OKK=1
+        fi
+      done
+      if [ "$OKK" = "1" ]; then
+        arch-chroot "$HEDEF" depmod -a "$K" 2>/dev/null || true
+        TKO=$((TKO+1))
+        echo "[0x-install] dokunmatik modulleri kuruldu: $K"
+      else
+        echo "[0x-install] not: $K icin hazir .ko yok; kurulu sistemde 'sudo 0x-touch-kur' ile derlenebilir" >&2
+      fi
+    done
+    if [ "$TKO" -gt 0 ]; then
+      # v28.1-fix: yalnizca hedefte FIILEN var olan moduller yazilir
+      ( : > "$HEDEF/etc/modules-load.d/eta-touchdrv.conf"
+        for m in OpticalDrv OtdDrv; do
+          find "$HEDEF"/usr/lib/modules -path "*/extra/$m.ko" 2>/dev/null | grep -q . \
+            && echo "$m" >> "$HEDEF/etc/modules-load.d/eta-touchdrv.conf"
+        done )
+    fi
   fi
   chmod +x "$HEDEF/usr/local/bin/0x-"* 2>/dev/null || true
   echo "[0x-install] marka dosyaları taşındı"
@@ -67,4 +148,10 @@ if [ -d "$HEDEF/usr/share" ]; then
   done
   echo "[0x-install] marka katmani tamam"
 fi
-echo "Kurulum bitti. Seçili uygulamalar ilk açılışta kurulacak."
+# v28.1-fix: "kurulum bitti" yalnizca gercekten hedef kuruluysa soylenir
+if [ -d "$HEDEF/etc" ]; then
+  echo "Kurulum bitti. Seçili uygulamalar ilk açılışta kurulacak."
+  echo "Onemli: yeniden cekirdek guncellemeleri icin kurulu sistemde 'sudo 0pm guncel' kullanabilirsiniz."
+else
+  echo "[0x-install] UYARI: hedef alan(iskelet) silinmis — kurulum dogrulanamadi." >&2
+fi

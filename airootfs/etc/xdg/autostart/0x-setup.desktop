@@ -2,7 +2,7 @@
 Type=Application
 Name=0xOS Kurulum Sihirbazi
 Comment=Ubuntu-tarzi ilk kurulum (dil/klavye/net/surum/uygulama/surucu/saat)
-Exec=sh -c 'test -f $HOME/.config/0xos-kurulum-done || { mkdir -p $HOME/.config; touch $HOME/.config/0xos-kurulum-done; python3 /usr/local/bin/0x-kurulum >/tmp/0x-kurulum.log 2>&1; }'
+Exec=sh -c 'test -f $HOME/.config/0xos-kurulum-done || { mkdir -p $HOME/.config; python3 /usr/local/bin/0x-kurulum >/tmp/0x-kurulum.log 2>&1; }'
 Icon=/usr/share/0xOS/logo.png
 Terminal=false
 X-GNOME-Autostart-enabled=true

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 0x-tema - Tema Mağazası: vurgu rengi + duvar kağıdı + açık/koyu
+# 0x-tema - Tema Mağazası: vurgu rengi + duvar kağıdı + açık/koyu (marka temali)
 import os
 import re
 import glob
@@ -13,6 +13,24 @@ WALL_DIR = "/usr/share/backgrounds/0xOS"
 KNOWN_HEX = {"blue": "#3584e4", "teal": "#2190a4", "green": "#3a944f",
              "yellow": "#c88800", "orange": "#ed5b00", "red": "#e30613",
              "pink": "#d56199", "purple": "#9141ac", "slate": "#6f8396"}
+
+CSS = b"""
+window, dialog, messagedialog, .background { background: #0a0a0c; color: #f2f2f4; }
+headerbar, titlebar { background: #141416; color: #f2f2f4; border-bottom: 2px solid #e30613; }
+headerbar label, headerbar button { color: #f2f2f4; }
+label { color: #f2f2f4; font-size: 16px; }
+label.dim-label { color: #9a9aa2; font-size: 13px; }
+button { background: #1a1a1e; color: #f2f2f4; border: 1px solid #3a3a40; border-radius: 12px; padding: 8px 14px; font-size: 15px; min-height: 42px; }
+button:hover { border-color: #e30613; }
+button:active, button:checked { background: #e30613; color: white; }
+togglebutton { background: #1a1a1e; color: #f2f2f4; border: 1px solid #3a3a40; border-radius: 12px; padding: 8px 14px; font-size: 15px; min-height: 42px; }
+togglebutton:hover { border-color: #e30613; }
+togglebutton:checked { background: #e30613; color: white; border-color: #e30613; }
+frame { border: 2px solid #2c2c31; border-radius: 16px; background: #141416; }
+scrollbar slider { background: #e30613; border-radius: 8px; min-width: 12px; min-height: 36px; }
+separator { background: #2a2a2e; }
+check, radio { min-width: 26px; min-height: 26px; }
+"""
 
 def run(cmd):
     return subprocess.run(cmd, shell=True, capture_output=True, text=True)
@@ -30,8 +48,19 @@ def accent_choices():
 class Tema(Gtk.Window):
     def __init__(self):
         super().__init__(title="Tema Mağazası")
-        self.set_default_size(720, 540)
+        self.set_default_size(760, 620)
         self.set_position(Gtk.WindowPosition.CENTER)
+        try:
+            self.set_default_icon_from_file("/usr/share/0xOS/logo.png")
+        except Exception:
+            pass
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), css, 600)
+        hb = Gtk.HeaderBar()
+        hb.set_show_close_button(True)
+        hb.set_title("Tema Mağazası")
+        self.set_titlebar(hb)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         root.set_margin_top(16); root.set_margin_bottom(16)
         root.set_margin_start(16); root.set_margin_end(16)
@@ -62,10 +91,12 @@ class Tema(Gtk.Window):
         t2.set_halign(Gtk.Align.START)
         root.pack_start(t2, False, False, 0)
         scroll = Gtk.ScrolledWindow()
-        scroll.set_min_content_height(180)
+        scroll.set_min_content_height(200)
         wflow = Gtk.FlowBox()
         wflow.set_selection_mode(Gtk.SelectionMode.NONE)
         wflow.set_max_children_per_line(4)
+        wflow.set_row_spacing(10)
+        wflow.set_column_spacing(10)
         scroll.add(wflow)
         root.pack_start(scroll, True, True, 0)
         files = sorted(glob.glob(WALL_DIR + "/*.png") + glob.glob(WALL_DIR + "/*.jpg"))
@@ -73,7 +104,7 @@ class Tema(Gtk.Window):
             wflow.add(Gtk.Label(label="Duvar kağıdı bulunamadı."))
         for f in files:
             try:
-                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(f, 160, 90, True)
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(f, 180, 100, True)
                 b = Gtk.Button()
                 b.set_tooltip_text(os.path.basename(f))
                 b.add(Gtk.Image.new_from_pixbuf(pix))
@@ -99,6 +130,7 @@ class Tema(Gtk.Window):
         hrow.pack_start(self.b_dark, False, False, 0)
         hrow.pack_start(self.b_light, False, False, 0)
         self.status = Gtk.Label(label="")
+        self.status.get_style_context().add_class("dim-label")
         root.pack_start(self.status, False, False, 0)
         self.connect("destroy", Gtk.main_quit)
         self.show_all()

@@ -6,11 +6,16 @@ read -p "Kullanıcı adı (örn. öğretmen): " K
 [ -n "$K" ] || { echo "bos olmaz"; exit 1; }
 id "$K" >/dev/null 2>&1 && { echo "boyle bir kullanici var"; exit 1; }
 read -p "Tam ad (bos olabilir): " AD
+# v28.1-fix: ogretmen hesabi ARTIK wheel'de DEGIL. Onceki halinde
+# "wheel NOPASSWD"(0x-install) ile birlesip ogrencinin ogretmen oturumunda
+# sifresiz root kazanmasina izin veriyordu. Tek-yönetici kiosk sabiti:
+# wheel yalnizca archinstall ile olusturulan ana yoneticide kalir.
 if [ -n "$AD" ]; then
-  useradd -m -c "$AD" -G wheel,audio,video "$K" || exit 1
+  useradd -m -c "$AD" -G audio,video "$K" || exit 1
 else
-  useradd -m -G wheel,audio,video "$K" || exit 1
+  useradd -m -G audio,video "$K" || exit 1
 fi
 echo "Şifre belirle ($K):"
 passwd "$K" || exit 1
 echo "Tamam: $K (cikis yap, giris ekranindan sec)"
+echo "Not: $K sinif hesabidir — sudo/yonetici yetkisi yok. Kurulum & ayarlar ana yonetici hesabindan yapilir."

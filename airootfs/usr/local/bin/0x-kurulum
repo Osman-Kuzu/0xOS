@@ -147,11 +147,11 @@ DE_LIST = [("gnome", "GNOME", "0xOS varsayilani, dokunmatik dostu"),
            ("lxqt", "LXQt", "en hafif"),
            ("budgie", "Budgie", "modern ve sade"),
            ("mate", "MATE", "geleneksel tarz"),
-           ("cosmic", "COSMIC", "yeni nesil (Rust)"),
-           ("pantheon", "Pantheon", "zarif (AUR'dan gelebilir)")]
+            ("cosmic", "COSMIC", "yeni nesil (Rust)"),
+            ("hyprland", "Hyprland", "Wayland tiling - cok hafif, sade")]
 DE_PKGS = {"gnome": None, "plasma": "plasma-desktop", "cinnamon": "cinnamon",
            "xfce": "xfce4", "lxqt": "lxqt", "budgie": "budgie-desktop",
-           "mate": "mate", "cosmic": "cosmic-session", "pantheon": "pantheon-session"}
+           "mate": "mate", "cosmic": "cosmic-session", "hyprland": "hyprland"}
 
 class Wizard(Gtk.Window):
     PAGES = ["dil", "klavye", "internet", "surum", "uygulamalar", "masaustu", "suruculer", "saat", "ozet"]
@@ -202,7 +202,7 @@ class Wizard(Gtk.Window):
         btn_max.connect("clicked", self._toggle_max)
         btn_x = Gtk.Button(label="×")
         btn_x.set_tooltip_text("Kapat")
-        btn_x.connect("clicked", lambda b: self.destroy())
+        btn_x.connect("clicked", lambda b: self._close_now())
         hb.pack_end(btn_x)
         hb.pack_end(btn_max)
         hb.pack_end(btn_min)
@@ -584,11 +584,12 @@ class Wizard(Gtk.Window):
     def p_masaustu(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         box.pack_start(Gtk.Label(label="Masaüstü ortamı seç:"), False, False, 0)
-        box.pack_start(Gtk.Label(label="Reboot ile degisir, dosyalarin aynen durur."), False, False, 0)
+        box.pack_start(Gtk.Label(label="Çıkış + giriş ile değişir — yeniden başlatma gerekmez. Dosyaların aynen durur."), False, False, 0)
         self.de_btns = {}
         first = None
         for key, name, desc in DE_LIST:
-            inst = os.path.exists("/usr/share/xsessions/%s.desktop" % key)
+            inst = (os.path.exists("/usr/share/xsessions/%s.desktop" % key) or
+                    os.path.exists("/usr/share/wayland-sessions/%s.desktop" % key))
             r = Gtk.RadioButton.new_with_label_from_widget(
                 first, "%s  %s" % (name, "(kurulu)" if inst else "(indirilir)"))
             if first is None: first = r
@@ -969,11 +970,18 @@ class Wizard(Gtk.Window):
                 missing = missing + bad
             else:
                 ok = True
+            # touchegg bu oturumda kurulduysa jest profilini beklemeden uygula
+            # (0xos-defaults yeni girise kadar bekler; sihirbaz sonrasi hemen olsun)
+            if os.path.exists("/usr/share/0xOS/touchegg.conf") and os.path.isdir("/etc/touchegg"):
+                sudo("cp /usr/share/0xOS/touchegg.conf /etc/touchegg/touchegg.conf")
+                sudo("systemctl enable --now touchegg.service")
             GLib.idle_add(self._apply_done, ok, missing, missing_aur, n_repo)
         threading.Thread(target=work, daemon=True).start()
 
     def _apply_done(self, ok, missing, missing_aur, n_repo):
         self.spinner.stop()
+        if ok:
+            self._write_done()
         aur_txt = ""
         if missing_aur:
             aur_txt = " AUR paketleri atlandi (yay/paru ile kur): %s" % ", ".join(missing_aur)
@@ -1004,6 +1012,19 @@ class Wizard(Gtk.Window):
         d = Gtk.MessageDialog(parent=self, flags=0, message_type=mtype, buttons=Gtk.ButtonsType.OK, text=msg)
         d.run(); d.destroy()
 
+    def _write_done(self):
+        # sihirbaz bayragi KENDISI yazar; autostart on-touch YOK (crash'de tekrar acilir)
+        try:
+            os.makedirs(os.path.expanduser("~/.config"), exist_ok=True)
+            pathlib.Path(os.path.expanduser("~/.config/0xos-kurulum-done")).touch()
+        except Exception:
+            pass
+
+    def _close_now(self):
+        # x ile kapatmak = "atla, bir daha acma" (yoksa her oturumda acilir)
+        self._write_done()
+        self.destroy()
+
     def _finish(self):
         # Bitir: secimleri kalici yap (en iyi caba), bir daha acma, kapat
         try:
@@ -1020,18 +1041,31 @@ class Wizard(Gtk.Window):
         sudo("bash -c \"printf '%s' > /etc/0xOS/lang\"" % loc)
         de = self.state.get("desktop", "gnome")
         sudo("bash -c \"printf '%s' > /etc/0xOS/desktop\"" % de)
+        _sess = None
         try:
             import glob as _glob
             _who = os.environ.get("USER") or "live"
-            _ads = [os.path.basename(p)[:-8] for p in _glob.glob("/usr/share/xsessions/*.desktop")]
+            _ads = [os.path.basename(p)[:-8] for p in
+                    _glob.glob("/usr/share/xsessions/*.desktop") +
+                    _glob.glob("/usr/share/wayland-sessions/*.desktop")]
             _sess = de if de in _ads else next((a for a in _ads if de in a or a in de), None)
             if _sess:
                 sudo("bash -c \"mkdir -p /var/lib/AccountsService/users; printf '[User]\\nSession=%s\\nXSession=%s\\n' > /var/lib/AccountsService/users/%s\" || true" % (_sess, _sess, _who))
         except Exception:
             pass
+        self._write_done()
+        # oturum degisimi: HEMEN cikis teklifi (yeniden baslatma GEREKMEZ)
         try:
-            os.makedirs(os.path.expanduser("~/.config"), exist_ok=True)
-            pathlib.Path(os.path.expanduser("~/.config/0xos-kurulum-done")).touch()
+            _cur = (os.environ.get("DESKTOP_SESSION") or "gnome").replace("-xorg", "")
+            if _sess and de != _cur:
+                _ad = next((n for k, n, _ in DE_LIST if k == de), de)
+                d = Gtk.MessageDialog(parent=self, flags=0,
+                    message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.YES_NO,
+                    text="Masaüstü ortamı (%s) ayarlandı. Uygulamak için hemen çıkış yapılsın mı? Yeniden başlatma gerekmez, dosyaların aynen durur." % _ad)
+                _cik = d.run() == Gtk.ResponseType.YES
+                d.destroy()
+                if _cik:
+                    run("gnome-session-quit --logout --no-prompt 2>/dev/null || xfce4-session-logout --logout 2>/dev/null || true")
         except Exception:
             pass
         self.destroy()

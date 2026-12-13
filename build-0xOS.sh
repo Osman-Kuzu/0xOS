@@ -5,18 +5,25 @@ export GIT_TERMINAL_PROMPT=0
 U=${SUDO_USER:-builder}
 H=/home/$U
 AI_SRC=$H/0xOS
-echo "=== 0xOS v24 tek-tus build (GNOME + alt dock) ==="
+echo "=== 0xOS v28 tek-tus build (GNOME + alt dock + dokunmatik + gomulu DE'ler) ==="
 for i in 1 2 3 4 5 6; do
+  # saglikli baglanti varsa DOKUNMA; bozuksa once temizle (vboxsf'i gizlice
+  # ust uste mount etmek EACCES yapar - 2026-10-18 dersi)
+  if ls /media/sf_0xOS/profiledef.sh >/dev/null 2>&1; then break; fi
   mkdir -p /media/sf_0xOS 2>/dev/null || true
+  while umount /media/sf_0xOS 2>/dev/null; do :; done
   mount -t vboxsf 0xOS /media/sf_0xOS 2>/dev/null || true
   if ls /media/sf_0xOS/profiledef.sh >/dev/null 2>&1; then break; fi
   echo "[build] paylasim bekleniyor ($i/6)..."
   sleep 10
 done
-ls /media/sf_0xOS/profiledef.sh
+ls /media/sf_0xOS/profiledef.sh || { echo "[build] HATA: paylasim erisilemiyor (vboxsf EACCES?). VM'i yeniden baslatip tekrar dene."; exit 1; }
 for i in 1 2 3; do
-  rm -rf $H/0xOS-tmp; mkdir -p $H/0xOS-tmp
-  if cp -r /media/sf_0xOS/airootfs /media/sf_0xOS/apps /media/sf_0xOS/assets /media/sf_0xOS/installer /media/sf_0xOS/packages /media/sf_0xOS/repo /media/sf_0xOS/src $H/0xOS-tmp/ 2>/dev/null; then
+  rm -rf $H/0xOS-tmp; mkdir -p $H/0xOS-tmp/repo
+  if cp -r /media/sf_0xOS/airootfs /media/sf_0xOS/apps /media/sf_0xOS/assets /media/sf_0xOS/installer /media/sf_0xOS/packages /media/sf_0xOS/src $H/0xOS-tmp/ 2>/dev/null; then
+    # repo/kernel (2.4GB) kopyalanmaz: ISO pacman.conf ile SF'teki repo/kernel'e dogrudan baglanir
+    for d in /media/sf_0xOS/repo/*/; do b=$(basename "$d"); if [ "$b" != kernel ]; then cp -r "$d" $H/0xOS-tmp/repo/ 2>/dev/null || true; fi; done
+    cp /media/sf_0xOS/repo/*.* $H/0xOS-tmp/repo/ 2>/dev/null || true
     cp /media/sf_0xOS/*.sh /media/sf_0xOS/*.md /media/sf_0xOS/profiledef.sh /media/sf_0xOS/packages.x86_64 $H/0xOS-tmp/ 2>/dev/null || true
     if [ -f $H/0xOS-tmp/profiledef.sh ] && [ -f $H/0xOS-tmp/airootfs/usr/local/bin/0x-kurulum ]; then break; fi
   fi
@@ -42,7 +49,7 @@ P=$H/0xprofile
 cp -r $AI_SRC/airootfs/. $P/airootfs/
 mkdir -p $P/airootfs/etc/0xOS $P/airootfs/usr/share/0xOS
 cp $AI_SRC/apps/catalog.json $P/airootfs/etc/0xOS/catalog.json
-echo "v24" > $P/airootfs/etc/0xOS/version
+  echo "v28" > $P/airootfs/etc/0xOS/version
 {
   echo "0xOS build $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "--- repo paketleri ---"
@@ -58,13 +65,26 @@ cp $AI_SRC/assets/world-map.jpg $P/airootfs/usr/share/0xOS/world-map.jpg
 cp $AI_SRC/assets/wall-0xos.png $P/airootfs/usr/share/0xOS/wallpaper.png
 # paket listesi: releng + GNOME + 3 surum (repo dogrulamali)
 cp /usr/share/archiso/configs/releng/packages.x86_64 $P/packages.x86_64
+# releng'in -nox misafir paketi, iso.txt'teki tam virtualbox-guest-utils ile
+# cakisir (ayni islemde kurulamaz); tam surum kalsin diye -nox satiri dusurulur
+sed -i '/^virtualbox-guest-utils-nox$/d' $P/packages.x86_64
 cat $AI_SRC/packages/gnome.txt >> $P/packages.x86_64
+# --- v28.1 GORUNUM WOW: acilis animasyonu (plymouth), karsilama (fastfetch),
+# RAM akiciligi (zram-generator: 4-8GB RAM kartlarda sisirme kaynagi acilim)
+for POLPK in plymouth fastfetch zram-generator; do
+  if pacman -Si "$POLPK" >/dev/null 2>&1; then
+    echo "$POLPK" >> $P/packages.x86_64
+  else
+    echo "[build] HATA: $POLPK repoda yok — gorunum WOW eksik kalirdi. Build iptal."
+    exit 1
+  fi
+done
 # yalnizca iso.txt gomulur; surum setleri wizard/firstboot ile istek-uzerine gelir
 ADDED=0; ATLANAN=0; ATLANANLAR=""
 for L in iso; do
   while read -r PKG; do
     case "$PKG" in ""|\#*) continue;; esac
-    if pacman -Si "$PKG" >/dev/null 2>&1; then
+    if pacman -Si "$PKG" >/dev/null 2>&1 || pacman -Sg "$PKG" >/dev/null 2>&1; then
       echo "$PKG" >> $P/packages.x86_64
       ADDED=$((ADDED+1))
     else
@@ -106,14 +126,25 @@ grab_ext "gnome-shell-extension-desktop-icons-ng" "https://github.com/Ravenholm7
 grab_ext "gnome-shell-extension-arcmenu" "https://github.com/arcmenu/ArcMenu.git" "/tmp/arc" "arcmenu(win10 menu)"
 sort -u -o $P/packages.x86_64 $P/packages.x86_64
 
-# DING Turkce bosluklari: upstream ding.mo'daki bos cevirileri doldur (en iyi caba, basarisizsa build devam)
-if [ -f "$AI_SRC/installer/ding-tr-fix.py" ]; then
-  # HEDEF NOTU: dogrudan locale yoluna yazmak pacman ile cakisiyor (paket de ayni
-  # dosyayi getiriyor). Bu yuzden duzeltilmis .mo VERI olarak gomulur, 0xos-defaults
-  # calisma aninda paketin .mo'sunun uzerine koyar (ayni yol, cakisma yok).
-  mkdir -p "$P/airootfs/usr/share/0xOS"
-  python3 "$AI_SRC/installer/ding-tr-fix.py" "$P/airootfs/usr/share/0xOS/ding-tr.mo" || true
+# --- v28.1 acilis animasyonu: mkinitcpio plymouth hook + sessiz splash boot ---
+# Plymounth hook'unu initramfs'e basabilmesi icin builder'a da plymouth
+# kurulmus olmalidir; kurulum basarisizsa UYARI basar, boot yine duzgun surer.
+if ! grep -q 'plymouth' $P/mkinitcpio.conf 2>/dev/null; then
+  sed -i -E 's/^HOOKS=\((.*)\)/HOOKS=(\1 plymouth)/' $P/mkinitcpio.conf \
+    && echo "[build] mkinitcpio: plymouth hook eklendi"
 fi
+if ! pacman -S --noconfirm --needed plymouth >/dev/null 2>&1; then
+  echo "[build] UYARI: builder'a plymouth kurulamadi — acilis animasyonu essiz, boot normal"
+fi
+GCFG=$P/grub/grub.cfg
+if [ -f "$GCFG" ] && ! grep -q 'splash' "$GCFG"; then
+  sed -i '/^[[:space:]]*linux[[:space:]]/s/$/ quiet splash vt.global_cursor_default=0/' "$GCFG"
+  echo "[build] grub: quiet splash boot parametleri eklendi"
+fi
+
+# DING Turkce: v27'de yamalama chroot ICINDE (customize_airootfs.sh) saf Python
+# ile yapilir - gettext araci, pacman indirmesi ve ag GEREKMEZ. Build tarafinda
+# ek adim yoktur; AI_SRC/installer/ding-tr-fix.py artik kullanilmaz (arşiv).
 
 # Fatih Kalem (etkilesimli tahta kalemi, Python+GTK3): build aninda sabit surumden
 # alinir, depoya gomulmez (egitim amacli kullanim; kaynak: YahyaSvm/Fatih-Kalem-Source).
@@ -178,7 +209,15 @@ if [ -f "$OXOUT/0xos.db.tar.gz" ]; then
        $P/airootfs/usr/share/0xOS/repo/ 2>/dev/null; then break; fi
     echo "[build] repo eserleri eksik, tekrar ($j/3)..."; sleep 5
   done
-  echo "[build] [0xos] gomulu depo: /usr/share/0xOS/repo ($(ls $P/airootfs/usr/share/0xOS/repo/*.pkg.tar.zst 2>/dev/null | wc -l) paket)"
+  # v28.1-fix: 3 deneme sonrasinda bos/kismi depo sessizce ISO'ya girmesin;
+  # file://usr/share/0xOS/repo bozuksa kurulu sistemde 0xpm/0xsec cokuyor.
+  RPKT=$(ls $P/airootfs/usr/share/0xOS/repo/*.pkg.tar.zst 2>/dev/null | wc -l)
+  if [ "${RPKT:-0}" -eq 0 ]; then
+    echo "[build] HATA: gomulu [0xos] depo BOS (repo/out kopyalanamadi). Build iptal."
+    echo "[build] Kontrol: host'ta repo/out/0xos.db.tar.gz + pkg'ler var mi? build-repo.sh gecildi mi?"
+    exit 1
+  fi
+  echo "[build] [0xos] gomulu depo: /usr/share/0xOS/repo ($RPKT paket)"
 else
   echo "[build] repo/out yok - gomulu depo atlandi (ISO yine dogru)"
 fi
@@ -208,13 +247,18 @@ mkdir -p $A/etc/systemd/system/sysinit.target.wants
 ln -sfn /usr/lib/systemd/system/systemd-timesyncd.service $A/etc/systemd/system/sysinit.target.wants/systemd-timesyncd.service
 ln -sfn /usr/lib/systemd/system/systemd-oomd.service $A/etc/systemd/system/multi-user.target.wants/systemd-oomd.service
 ln -sfn /usr/lib/systemd/system/0xos-firstboot.service $A/etc/systemd/system/graphical.target.wants/0xos-firstboot.service
+# v28: masaustu secilince uygulama listesinin o D.E.ye gore degismesi
+# (0x-de-appfilter: OnlyShowIn yazari; gdm'den ONCE kosmasi icin Before=gdm)
+ln -sfn /usr/lib/systemd/system/0x-de-appfilter.service $A/etc/systemd/system/multi-user.target.wants/0x-de-appfilter.service
 rm -f $A/etc/systemd/system/multi-user.target.wants/systemd-networkd.service
 rm -f $A/etc/systemd/system/multi-user.target.wants/iwd.service
 
 # --- kernel cmdline: eski donanimda hiz ---
 # MITIG=off -> hiz (tahta/normal). Siber icin guvenlik: MITIG=on yapip build et.
+# cow_spacesize=60%: canli sistem yazilabilir katmani (tmpfs) RAM'in %60'i olur;
+# varsayilan 256M yetmediginden "Canli sistemde yer yok" ile kurulum yapilamiyordu.
 MITIG=off
-KCMD="mitigations=$MITIG nowatchdog threadirqs quiet"
+KCMD="mitigations=$MITIG nowatchdog threadirqs quiet cow_spacesize=60%"
 for f in $P/syslinux/archiso_sys.cfg $P/syslinux/syslinux.cfg; do
   [ -f "$f" ] && sed -i "s/^\\(\\s*APPEND .*\\)\$/\\1 $KCMD/" "$f" || true
 done
@@ -226,6 +270,10 @@ done
 grep -rl 'Arch Linux' $P/syslinux/ $P/grub/ $P/efiboot/ 2>/dev/null | while read -r bf; do
   sed -i 's/Arch Linux/0xOS/g' "$bf" || true
 done
+# boot gorseli: vesamenu arka plani (Arch logosu yerine 0xOS logo + ad)
+if [ -f $AI_SRC/assets/splash.png ] && [ -d $P/syslinux ]; then
+  cp -f $AI_SRC/assets/splash.png $P/syslinux/splash.png && echo "[build] syslinux splash -> 0xOS"
+fi
 # boot hizi: yukleyici menuleri kisa (toplam ~5-8sn kazanir; menu tusu yine acar)
 for f in $P/syslinux/*.cfg; do
   [ -f "$f" ] && sed -i 's/^TIMEOUT .*/TIMEOUT 30/' "$f" || true
@@ -234,11 +282,28 @@ done
 [ -f $P/efiboot/loader/loader.conf ] && sed -i 's/^timeout .*/timeout 2/' $P/efiboot/loader/loader.conf || true
 # modemsiz tahta/PC'de ModemManager beklemesi olmasin (hucre modem yoksa zararsiz)
 ln -sfn /dev/null $A/etc/systemd/system/ModemManager.service 2>/dev/null || true
-# ozel cekirdek girdileri: linux-0xos paketi depodaysa menuye ekle (yoksa atla).
-# Sablon bilinmedigi icin mevcut girdiler VERIDEN turetilir; uymazsa sesli atlanir.
-# NOT: grub girdisi elle (v21) - dosyasi gorulmeden uretilmez.
-if ls /media/sf_0xOS/repo/out/linux-0xos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
-  echo "[build] ozel cekirdek bulundu, boot girdileri ekleniyor..."
+# ozel cekirdek: paketler repo/kernel'de ([0xos-kernel] DB, build-repo.sh kurar);
+# yoksa repo/out'ta eski konum; hicbiri yoksa stock ile devam.
+KP=
+if ls /media/sf_0xOS/repo/kernel/linux-0xos-[0-9]*.pkg.tar.zst >/dev/null 2>&1 \
+   && [ -f /media/sf_0xOS/repo/kernel/0xos-kernel.db.tar.gz ]; then
+  KP=/media/sf_0xOS/repo/kernel
+elif ls /media/sf_0xOS/repo/out/linux-0xos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; then
+  KP=/media/sf_0xOS/repo/out
+fi
+if [ -n "$KP" ]; then
+  echo "[build] ozel cekirdek bulundu ($KP), ISO'ya kuruluyor..."
+  # mkarchiso pacstrap'i bu repodan cekirdegi kurar (DB build-repo.sh'den gelir)
+  # oncelik: [0xos-kernel] ONCE yazilir; ayni paket iki depoda varsa kernel repo kazanir
+  if [ "$KP" = "/media/sf_0xOS/repo/kernel" ] && ! grep -q '^\[0xos-kernel\]' $P/pacman.conf; then
+    printf '\n[0xos-kernel]\nSigLevel = Never\nServer = file://%s\n' "$KP" >> $P/pacman.conf
+  fi
+  # [0xos] yalniz DB hazirsa eklenir (bayat/bos depoyu pacman'e gostermeyiz)
+  if [ -f /media/sf_0xOS/repo/out/0xos.db.tar.gz ] && ! grep -q '^\[0xos\]' $P/pacman.conf; then
+    printf '\n[0xos]\nSigLevel = Never\nServer = file:///media/sf_0xOS/repo/out\n' >> $P/pacman.conf
+  fi
+  grep -qx 'linux-0xos' $P/packages.x86_64 || echo 'linux-0xos' >> $P/packages.x86_64
+  echo "[build] linux-0xos paketi ISO'ya eklendi (stock default, 0xos ikinci girdi)"
   SL=$P/syslinux/archiso_sys.cfg
   if [ -f "$SL" ] && grep -Eq '^ *(KERNEL|LINUX) ' "$SL"; then
     awk 'BEGIN{n=0} /^LABEL /{n++; if(n>1) exit} n==1' "$SL" > /tmp/oxsl.blk
@@ -266,13 +331,33 @@ if ls /media/sf_0xOS/repo/out/linux-0xos-[0-9]*.pkg.tar.zst >/dev/null 2>&1; the
   else
     echo "[build] UYARI: efiboot girdisi yok, atlandi"
   fi
+  GR=$P/grub/grub.cfg
+  if [ -f "$GR" ] && grep -q '^menuentry' "$GR"; then
+    awk '/^menuentry/{n++; if(n>1) exit} n==1' "$GR" > /tmp/oxgr.blk
+    cp /tmp/oxgr.blk /tmp/oxgr.new
+    sed -i -e 's/^menuentry .*/menuentry "0xOS (linux-0xos)" {/' \
+           -e 's|vmlinuz-linux |vmlinuz-linux-0xos |' -e 's|initramfs-linux\.img|initramfs-linux-0xos.img|' /tmp/oxgr.new
+    if grep -q 'linux-0xos' /tmp/oxgr.new; then
+      cat /tmp/oxgr.new >> "$GR" && echo "[build] grub girdisi eklendi" || echo "[build] UYARI: grub girdisi atlandi"
+    else
+      echo "[build] UYARI: grub sablonu uymadi, atlandi"
+    fi
+  else
+    echo "[build] UYARI: grub sablonu yok, atlandi"
+  fi
 else
   echo "[build] ozel cekirdek yok, stock ile devam"
 fi
+# linux-0xos-headers profiline GOMULMEZ (v28): derleme chroot'tan cikarildi,
+# moduller kbuild-touch.sh VM tarafinda on-derlenir (kurtarma build'den once
+# calistirir); asagida touch-kit yerlesimi + dogru .ko kapisi var.
 echo "[build] boot basliklari 0xOS oldu"
 
-# CRLF + BOM temizligi - binary (png vs.) HARIC hepsi, LC_ALL=C ile byte seviyesinde
-find $P/airootfs -type f ! -name '*.png' ! -name '*.jpg' ! -name '*.jpeg' ! -name '*.ico' ! -name '*.gif' ! -name '*.mo' ! -name '*.gz' ! -name '*.xz' ! -name '*.bz2' -print0 | xargs -0 -r env LC_ALL=C sed -i "s/\r//g; 1s/^\xef\xbb\xbf//"
+# CRLF + BOM temizligi - text dosyalar icin; binary'ler HARIC. v28 kritik:
+# *.ko (moduller) ve */faz1-touch/* (Kit ELF'leri) sed'e sokulursa BOZULUR;
+# ayni sekilde *.zst gomulu repo paketleri de bozulurdu - haric tutulurlu.
+find $P/airootfs -type f ! -name '*.png' ! -name '*.jpg' ! -name '*.jpeg' ! -name '*.ico' ! -name '*.gif' ! -name '*.mo' ! -name '*.gz' ! -name '*.xz' ! -name '*.bz2' ! -name '*.zst' ! -name '*.ko' ! -path '*/faz1-touch/*' -print0 | xargs -0 -r env LC_ALL=C sed -i "s/\r//g; 1s/^\xef\xbb\xbf//"
+echo "[build] CRLF temizligi bitti (binary/haric listesi korunur)"
 # GDM giris ekrani veritabani (logo icin; olmazsa gri giris aynen durur)
 command -v dconf >/dev/null 2>&1 || pacman -S --needed --noconfirm dconf 2>/dev/null || true
 dconf compile $P/airootfs/etc/dconf/db/gdm $P/airootfs/etc/dconf/db/gdm.d 2>/dev/null || echo "[build] UYARI: gdm db derlenemedi"
@@ -281,7 +366,7 @@ iso_name="0xOS"
 iso_label="0XOS_202610"
 iso_publisher="0xOS"
 iso_application="0xOS Live"
-iso_version="2026.10.08"
+iso_version="2026.10.20"
 install_dir="arch"
 bootmodes=(bios.syslinux uefi.grub)
 arch="x86_64"
@@ -329,6 +414,7 @@ file_permissions=(
   ["/usr/local/bin/0x-kalem"]="0:0:755"
   ["/usr/bin/fatih-kalem"]="0:0:755"
   ["/usr/local/bin/0x-ding-fix"]="0:0:755"
+  ["/usr/share/0xOS/faz1-touch/0x-touch-kur"]="0:0:755"
   ["/usr/local/bin/0x-tema"]="0:0:755"
   ["/usr/local/bin/0x-masa"]="0:0:755"
   ["/usr/local/bin/0x-indir"]="0:0:755"
@@ -340,6 +426,9 @@ file_permissions=(
 )
 EOF2
 chmod +x $P/airootfs/usr/local/bin/0x* 2>/dev/null || true
+# mkarchiso, pacstrap SONRASI bunu chroot'ta calistirir (dokunmatik + ding.mo);
+# Windows paylasiminda +x biti olmadigindan burada acikca veriyoruz
+chmod 755 $P/airootfs/root/customize_airootfs.sh 2>/dev/null || true
 # useradd -m skel'i /home/live'e 644 ile kopyalar; canlida ikonlar calismasi icin +x
 find $P/airootfs/etc/skel/Desktop $P/airootfs/home -name '*.desktop' -exec chmod 755 {} + 2>/dev/null || true
 chown -R $U:$U $P
@@ -364,6 +453,51 @@ for PC in /etc/pacman.conf $P/pacman.conf; do
 done
 sed -i '/^DisableDownloadTimeout$/d' /etc/pacman.conf $P/pacman.conf 2>/dev/null || true
 pacman -Sy 2>&1 | tail -1
+df -h / | tail -1
+# --- dokunmatik kit yerlesimi (v28): kbuild-touch.sh on-derledi, burada DAGITIM + DOGRULAMA var ---
+# Sessiz bosluk imkansiz: eksik tek .ko = build iptal (100% emin garantisi).
+KT=/media/sf_0xOS/touch-kit
+if [ ! -d "$KT/ko" ]; then
+  echo "[build] HATA: touch-kit yok - kurtarma kbuild-touch.sh'yi calistirmadi. Build IPTAL."; exit 1
+fi
+TV=$(pacman -Si linux 2>/dev/null | awk '$1=="Version"{print $3}' | sed 's/\.arch1/-arch1/')
+if [ -z "$TV" ]; then echo "[build] HATA: stock linux versiyonu tespit edilmedi"; exit 1; fi
+KLIST=$TV
+# (v28-fix) cekirdek dizin adini pkg DOSYA ADINDAN turetmek YANLIS oldugu
+# icin (7.2.9-1 != gercek dizin 7.2.9-0xOS) kbuild-touch'nin YAZDIGI
+# ko-target marker'i kullanilir: tek gercek kaynagi.
+KV=
+if [ -f "$KT/ko-target" ]; then
+  KV=$(tr -d '\r\n ' < "$KT/ko-target" 2>/dev/null || true)
+  if [ -n "$KV" ] && [ ! -d "$KT/ko/$KV" ]; then
+    echo "[build] HATA: ko-target ($KV) ile touch-kit/ko dizini uyumsuz. Build IPTAL."; exit 1
+  fi
+elif [ -n "$KP" ]; then
+  # ozel cekirdek ISO'ya kurulacak ama kbuild-touch onun modulunu derlemedi:
+  # modulsuz custom boot sessizlikte imkansiz.
+  echo "[build] HATA: linux-0xos paketi var ama touch-kit/ko-target yok (kbuild-touch'a gerekli). Build IPTAL."; exit 1
+fi
+for K in $KLIST $KV; do
+  [ -n "$K" ] || continue
+  for M in OpticalDrv OtdDrv; do
+    if [ ! -f "$KT/ko/$K/$M.ko" ]; then
+      echo "[build] HATA: touch-kit/ko/$K/$M.ko YOK (cekirdek $K modulu). Build IPTAL."
+      exit 1
+    fi
+  done
+done
+# yerlesim 1/2: moduller -> ISO modul agaci (pacstrap ile ayni kok dizine)
+for K in $KLIST $KV; do
+  [ -n "$K" ] || continue
+  mkdir -p $P/airootfs/usr/lib/modules/$K/extra
+  cp -f "$KT/ko/$K/OpticalDrv.ko" "$KT/ko/$K/OtdDrv.ko" $P/airootfs/usr/lib/modules/$K/extra/
+done
+# yerlesim 2/2: kit (sunucular + kaynak agaci + kurallar + ko yedegi) -> kanit dosya seti
+mkdir -p $P/airootfs/usr/share/0xOS/faz1-touch
+cp -r "$KT/bin" "$KT/src" "$KT/ko" $P/airootfs/usr/share/0xOS/faz1-touch/ || { echo "[build] HATA: kit kopyalanamadi"; exit 1; }
+cp -f "$KT/60-eta-touchdrv.rules" "$KT/eta-touchdrv@.service" $P/airootfs/usr/share/0xOS/faz1-touch/
+chmod 755 $P/airootfs/usr/share/0xOS/faz1-touch/bin/* 2>/dev/null || true
+echo "[build] dokunmatik kit yerlesti (kerneller: $KLIST $KV)"
 echo "=== mkarchiso (basarisiz olursa 3 deneme) ==="
 OK=0
 for i in 1 2 3; do
@@ -372,6 +506,11 @@ for i in 1 2 3; do
   sleep 10
 done
 [ "$OK" = "1" ] || { echo "[build] HATA: mkarchiso 3 denemede olmadi"; exit 1; }
+# disk guvenligi (32GB VDI): basarili build sonrasi calisma dizini ve paket
+# onbellegi bosaltilir; rapor + ship icin alan acilir
+df -h / | tail -1
+rm -rf $H/0xwork 2>/dev/null || true
+pacman -Sc --noconfirm >/dev/null 2>&1 || true
 {
   echo "0xOS build raporu $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "surum: $(cat $P/airootfs/etc/0xOS/version 2>/dev/null)"

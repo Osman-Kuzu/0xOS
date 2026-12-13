@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+# 0x-guncelle - 0xOS guncelleme merkezi: surum notlari + online surum kontrolu + guncelleme
+import json
+import subprocess
+import sys
+import threading
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk
+
+NOTES = "/usr/share/0xOS/RELEASE-NOTES.md"
+VERFILE = "/usr/share/0xOS/version"
+FEED = "https://raw.githubusercontent.com/Osman-Kuzu/0xOS/main/latest-version.json"
+
+CSS = b"""
+window, dialog, messagedialog, .background { background: #0a0a0c; color: #f2f2f4; }
+headerbar, titlebar { background: #141416; color: #f2f2f4; border-bottom: 2px solid #e30613; }
+headerbar label, headerbar button { color: #f2f2f4; }
+label { color: #f2f2f4; font-size: 16px; }
+label.dim-label { color: #9a9aa2; font-size: 13px; }
+button { background: #1a1a1e; color: #f2f2f4; border: 1px solid #3a3a40; border-radius: 12px; padding: 8px 16px; font-size: 15px; min-height: 40px; }
+button:hover { border-color: #e30613; }
+button:active { background: #e30613; color: white; }
+button.suggested-action { background: #e30613; color: white; border-color: #e30613; font-weight: bold; }
+textview { background: #141416; color: #e8e8ec; }
+frame { border: 2px solid #2c2c31; border-radius: 16px; background: #141416; }
+scrollbar slider { background: #e30613; border-radius: 8px; }
+"""
+
+def run(cmd):
+    return subprocess.run(cmd, shell=True, capture_output=True, text=True)
+
+def local_ver():
+    try:
+        return open(VERFILE).read().strip()
+    except Exception:
+        return "0"
+
+def notes_text():
+    try:
+        with open(NOTES, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except Exception:
+        return "Sürüm notları bulunamadı."
+
+def fetch_feed():
+    try:
+        r = subprocess.run(["curl", "-fsSL", "-m", "8", FEED],
+                           capture_output=True, text=True, timeout=12)
+        if r.returncode == 0 and r.stdout.strip():
+            return json.loads(r.stdout)
+    except Exception:
+        pass
+    return None
+
+def cmp_ver(a, b):
+    def par(s):
+        p = []
+        for x in str(s).split(".")[:3]:
+            try:
+                p.append(int(x))
+            except ValueError:
+                p.append(0)
+        while len(p) < 3:
+            p.append(0)
+        return p
+    pa, pb = par(a), par(b)
+    return (pa > pb) - (pa < pb)
+
+def notify_startup():
+    feed = fetch_feed()
+    if not feed:
+        return
+    new = str(feed.get("version", ""))
+    if cmp_ver(new, local_ver()) > 0:
+        run("notify-send -i software-update-available "
+            "'0xOS v%s çıktı!' 'Güncellemeler uygulamasına bak.'" % new)
+
+class Guncelle(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Güncellemeler")
+        self.set_default_size(720, 640)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        try:
+            self.set_default_icon_from_file("/usr/share/0xOS/logo.png")
+        except Exception:
+            pass
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), css, 600)
+        hb = Gtk.HeaderBar()
+        hb.set_show_close_button(True)
+        hb.set_title("Güncellemeler")
+        self.set_titlebar(hb)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        root.set_margin_top(14); root.set_margin_bottom(14)
+        root.set_margin_start(14); root.set_margin_end(14)
+        self.add(root)
+        self.badge = Gtk.Label()
+        self.badge.set_markup("<b><big>Yüklü sürüm: %s</big></b>" % local_ver())
+        root.pack_start(self.badge, False, False, 0)
+        f = Gtk.Frame()
+        sc = Gtk.ScrolledWindow()
+        sc.set_vexpand(True)
+        self.tv = Gtk.TextView()
+        self.tv.set_editable(False)
+        self.tv.set_wrap_mode(Gtk.WrapMode.WORD)
+        self.tv.set_left_margin(12); self.tv.set_right_margin(12)
+        self.tv.set_top_margin(10); self.tv.set_bottom_margin(10)
+        self.tv.get_buffer().set_text(notes_text())
+        sc.add(self.tv)
+        f.add(sc)
+        root.pack_start(f, True, True, 0)
+        brow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        root.pack_start(brow, False, False, 0)
+        b1 = Gtk.Button(label="Kontrol Et")
+        b1.connect("clicked", self._kontrol)
+        b2 = Gtk.Button(label="Sistemi Güncelle")
+        b2.get_style_context().add_class("suggested-action")
+        b2.set_halign(Gtk.Align.END)
+        b2.connect("clicked", self._guncelle, b2)
+        brow.pack_start(b1, False, False, 0)
+        brow.pack_start(b2, False, False, 0)
+        self.status = Gtk.Label(label="Yeniden başlatmak gerekmez; güncellenen uygulamalar ilk yeniden başlatışında etkin.")
+        self.status.get_style_context().add_class("dim-label")
+        root.pack_start(self.status, False, False, 0)
+        self._kontrol(None)
+        self.connect("destroy", Gtk.main_quit)
+        self.show_all()
+
+    def _bad(self, markup):
+        GLib.idle_add(self.badge.set_markup, markup)
+
+    def _stat(self, text):
+        GLib.idle_add(self.status.set_text, text)
+
+    def _kontrol(self, b):
+        self._bad("<b>Yüklü sürüm: %s</b>  <span foreground='#9a9aa2'>(kontrol ediliyor...)</span>" % local_ver())
+        threading.Thread(target=self._kontrol_th, daemon=True).start()
+
+    def _kontrol_th(self):
+        feed = fetch_feed()
+        if not feed:
+            self._bad("<b>Yüklü sürüm: %s</b>  <span foreground='#9a9aa2'>kontrol edilemedi (internet ağı erişime kapalı olabilir)</span>" % local_ver())
+            return
+        new = str(feed.get("version", ""))
+        if cmp_ver(new, local_ver()) > 0:
+            iso = str(feed.get("iso", ""))
+            url = str(feed.get("url", FEED.replace("/latest-version.json", "/releases")))
+            GLib.idle_add(self.badge.set_markup,
+                "<b>Yüklü sürüm: %s</b>  <span foreground='#e30613' weight='bold'>Yeni sürüm var: v%s</span>\n<span foreground='#9a9aa2' size='small'>%s — %s</span>"
+                % (local_ver(), new, iso, url))
+            try:
+                run("notify-send -i software-update-available "
+                    "'0xOS v%s çıktı!' 'Güncellemeler uygulamasını açın.'" % new)
+            except Exception:
+                pass
+        else:
+            GLib.idle_add(self.badge.set_markup,
+                "<b>Yüklü sürüm: %s</b>  <span foreground='#3a944f' weight='bold'>Sistem güncel ✓</span>"
+                % local_ver())
+
+    def _guncelle(self, b, btn):
+        btn.set_sensitive(False)
+        self.btn = btn
+        self._stat("Güncelleme çalışıyor — çıktı aşağıda...")
+        threading.Thread(target=self._guncelle_th, daemon=True).start()
+
+    def _guncelle_th(self):
+        buf = self.tv.get_buffer()
+        def append_line(line):
+            def do():
+                buf.insert(buf.get_end_iter(), line + "\n")
+            GLib.idle_add(do)
+        try:
+            p = subprocess.Popen(["pkexec", "pacman", "-Syu", "--noconfirm"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, bufsize=1)
+            for line in p.stdout:
+                append_line(line.rstrip())
+            p.wait()
+            if p.returncode == 0:
+                self._stat("Güncelleme tamamlandı.")
+            else:
+                self._stat("Güncelleme çıkışı %d — arkada yetki penceresi (polkit) açılmadıysa uçbirimden: sudo pacman -Syu" % p.returncode)
+        except FileNotFoundError:
+            self._stat("pkexec bulunamadı — uçbirimden çalıştır: sudo pacman -Syu")
+        GLib.idle_add(self._btn_enable)
+
+    def _btn_enable(self):
+        self.btn.set_sensitive(True)
+        return False
+
+def main():
+    if "--notify" in sys.argv:
+        notify_startup()
+        return
+    Guncelle()
+    Gtk.main()
+
+if __name__ == "__main__":
+    main()

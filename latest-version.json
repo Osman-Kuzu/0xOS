@@ -1,0 +1,6 @@
+{
+  "version": "28",
+  "iso": "0xOS-v28.iso",
+  "notes": "9 masaüstü ortamı ve siber set paketleri ISO'ya gömülü (çevrimdışı kurulur); sağ tık menüsü eksik çevirileri (36 dize) tamamlandı; dokunmatik sürücüler artık build öncesi VM'de açıkça derlenir (3 katmanlı garanti)",
+  "url": "https://github.com/Osman-Kuzu/0xOS/releases"
+}

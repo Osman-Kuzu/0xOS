@@ -1,6 +1,6 @@
 # 0xOS deposu: 0x-* araclari + uygulama katalogu
 pkgname=0xos-tools
-pkgver=24
+pkgver=25
 pkgrel=1
 pkgdesc="0xOS yardimci araclari ve uygulama katalogu"
 arch=('any')

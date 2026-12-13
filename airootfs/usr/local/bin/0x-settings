@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 0x-settings - 0xOS ayar paneli (GTK)
+# 0x-settings - 0xOS ayar paneli (GTK, marka temali)
 import subprocess
 import gi
 gi.require_version("Gtk", "3.0")
@@ -11,20 +11,61 @@ def run(cmd):
 def sudo_ok():
     return run("sudo -n true").returncode == 0
 
+CSS = b"""
+window, dialog, messagedialog, .background { background: #0a0a0c; color: #f2f2f4; }
+headerbar, titlebar { background: #141416; color: #f2f2f4; border-bottom: 2px solid #e30613; }
+headerbar label, headerbar button { color: #f2f2f4; }
+label { color: #f2f2f4; font-size: 16px; }
+label.dim-label { color: #9a9aa2; font-size: 13px; }
+button { background: #1a1a1e; color: #f2f2f4; border: 1px solid #3a3a40; border-radius: 12px; padding: 8px 16px; font-size: 15px; min-height: 40px; }
+button:hover { border-color: #e30613; }
+button:active, button:checked { background: #e30613; color: white; }
+button.suggested-action { background: #e30613; color: white; border-color: #e30613; font-weight: bold; }
+combobox, entry { background: #1a1a1e; color: #f2f2f4; border: 1px solid #444; border-radius: 10px; }
+frame { border: 2px solid #2c2c31; border-radius: 16px; background: #141416; }
+separator { background: #2a2a2e; }
+check, radio { min-width: 26px; min-height: 26px; }
+"""
+
 class Ayarlar(Gtk.Window):
     def __init__(self):
         super().__init__(title="0xOS Ayarlar")
-        self.set_default_size(520, 420)
+        self.set_default_size(560, 540)
         self.set_position(Gtk.WindowPosition.CENTER)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        try:
+            self.set_default_icon_from_file("/usr/share/0xOS/logo.png")
+        except Exception:
+            pass
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), css, 600)
+        hb = Gtk.HeaderBar()
+        hb.set_show_close_button(True)
+        hb.set_title("0xOS Ayarlar")
+        self.set_titlebar(hb)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         root.set_margin_top(14); root.set_margin_bottom(14)
         root.set_margin_start(14); root.set_margin_end(14)
         self.add(root)
         if not sudo_ok():
-            w = Gtk.Label(label="Uyari: yonetici yetkisi yok, yazma islemleri calismaz.")
+            w = Gtk.Label()
+            w.set_markup("<span foreground='#e30613'>Yönetici yetkisi yok — yazma işlemleri çalışmaz.</span>")
             root.pack_start(w, False, False, 0)
+
+        def kart(baslik, satir):
+            f = Gtk.Frame()
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            v.set_margin_top(12); v.set_margin_bottom(12)
+            v.set_margin_start(14); v.set_margin_end(14)
+            t = Gtk.Label()
+            t.set_markup("<b>%s</b>" % baslik)
+            t.set_halign(Gtk.Align.START)
+            v.pack_start(t, False, False, 0)
+            v.pack_start(satir, False, False, 0)
+            f.add(v)
+            return f
+
         # efekt seviyesi
-        root.pack_start(self._baslik("Efekt seviyesi (low/mid/high):"), False, False, 0)
         r1 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.c_tier = Gtk.ComboBoxText()
         for x in ["low", "mid", "high"]:
@@ -38,9 +79,8 @@ class Ayarlar(Gtk.Window):
         b1.connect("clicked", self._tier)
         r1.pack_start(self.c_tier, True, True, 0)
         r1.pack_start(b1, False, False, 0)
-        root.pack_start(r1, False, False, 0)
+        root.pack_start(kart("Efekt seviyesi", r1), False, False, 0)
         # cihaz
-        root.pack_start(self._baslik("Cihaz (board/pc):"), False, False, 0)
         r2 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.c_dev = Gtk.ComboBoxText()
         for x in ["board", "pc"]:
@@ -54,19 +94,17 @@ class Ayarlar(Gtk.Window):
         b2.connect("clicked", self._cihaz)
         r2.pack_start(self.c_dev, True, True, 0)
         r2.pack_start(b2, False, False, 0)
-        root.pack_start(r2, False, False, 0)
+        root.pack_start(kart("Cihaz (board/pc)", r2), False, False, 0)
         # opsec
-        root.pack_start(self._baslik("OPSEC:"), False, False, 0)
         r3 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        b3a = Gtk.Button(label="Ac")
+        b3a = Gtk.Button(label="Aç")
         b3a.connect("clicked", self._opsec, "on")
         b3b = Gtk.Button(label="Kapat")
         b3b.connect("clicked", self._opsec, "off")
         r3.pack_start(b3a, True, True, 0)
         r3.pack_start(b3b, True, True, 0)
-        root.pack_start(r3, False, False, 0)
+        root.pack_start(kart("OPSEC (okul ağında iz bırakma)", r3), False, False, 0)
         # klavye
-        root.pack_start(self._baslik("Klavye (trf/trq/en):"), False, False, 0)
         r4 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.c_kbd = Gtk.ComboBoxText()
         for x in ["trf", "trq", "en"]:
@@ -76,17 +114,12 @@ class Ayarlar(Gtk.Window):
         b4.connect("clicked", self._klavye)
         r4.pack_start(self.c_kbd, True, True, 0)
         r4.pack_start(b4, False, False, 0)
-        root.pack_start(r4, False, False, 0)
+        root.pack_start(kart("Klavye (trf/trq/en)", r4), False, False, 0)
         self.status = Gtk.Label(label="")
+        self.status.get_style_context().add_class("dim-label")
         root.pack_start(self.status, False, False, 0)
         self.connect("destroy", Gtk.main_quit)
         self.show_all()
-
-    def _baslik(self, t):
-        l = Gtk.Label()
-        l.set_markup("<b>%s</b>" % t)
-        l.set_halign(Gtk.Align.START)
-        return l
 
     def _yaz(self, path, val):
         r = run("printf '%s' '%s' | sudo -n tee '%s' >/dev/null" % (val, val, path))
@@ -94,7 +127,7 @@ class Ayarlar(Gtk.Window):
 
     def _tier(self, b):
         v = self.c_tier.get_active_text()
-        self.status.set_text("Kaydedildi (cikis/giris ile gecer)." if self._yaz("/etc/0xOS/tier", v) else "Yetki yok.")
+        self.status.set_text("Kaydedildi (çıkış/giriş ile geçer)." if self._yaz("/etc/0xOS/tier", v) else "Yetki yok.")
 
     def _cihaz(self, b):
         v = self.c_dev.get_active_text()
@@ -110,7 +143,7 @@ class Ayarlar(Gtk.Window):
         xm = {"trf": "tr -variant f", "trq": "tr", "en": "us"}.get(v, "tr")
         r1 = run("sudo -n localectl set-x11-keymap %s || true" % xm)
         r2 = run("gsettings set org.gnome.desktop.input-sources sources \"[('xkb', '%s')]\" || true" % xm.split()[0])
-        self.status.set_text("Klavye uygulandi." if r1.returncode == 0 else "Yetki yok.")
+        self.status.set_text("Klavye uygulandı." if r1.returncode == 0 else "Yetki yok.")
 
 def main():
     Ayarlar()

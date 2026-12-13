@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # 0x-firstboot - wizard kuyrugunu ilk acilista kur (0xpm'den bagimsiz)
 P=/etc/0xOS/pending-apps
+# yetim kilit: calisan pacman yoksa temizle (yarim kalan kosu sonrasi icin;
+# kilit varken sihirbaz/0xpm dahil HICBIR pacman islemi calismaz)
+if [ -f /var/lib/pacman/db.lck ] && ! pgrep -x pacman >/dev/null 2>&1; then
+  rm -f /var/lib/pacman/db.lck
+fi
 # dil destegi: secili locale uretilmemisse uret (GNOME cevirileri icin sart)
 LANGCODE=$(cat /etc/0xOS/lang 2>/dev/null || echo tr_TR.UTF-8)
 if ! locale -a 2>/dev/null | grep -qi "^${LANGCODE%%.*}"; then
@@ -24,6 +29,12 @@ if pacman -S --needed --noconfirm $pkgs; then
   exit 0
 fi
 echo "0x-firstboot: toplu kurulum olmadi, tek tek deneniyor..." >&2
+# ag erisimi yoksa 100 paket x zaman-asimi beklemek yerine kuyrugu koru:
+# sonraki acilista tekrar denenir (servis enable kalmaya devam eder)
+if ! timeout 25 pacman -Sy --noconfirm >/dev/null 2>&1; then
+  echo "0x-firstboot: ag erisimi yok; kuyruk sonraki acilista tekrar." >&2
+  exit 1
+fi
 KALAN=""
 for p in $pkgs; do
   if pacman -S --needed --noconfirm "$p" >/dev/null 2>&1; then

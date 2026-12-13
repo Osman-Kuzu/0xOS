@@ -140,6 +140,21 @@ if [ "$DING_RELOAD" -eq 1 ]; then
   sleep 1
   gnome-extensions enable ding@rastersoft.com 2>/dev/null || true
 fi
+# touchegg jest profili: DATA olarak gomulu (/etc/touchegg'a build'de yazilmaz,
+# pacman cakisma kurali v23). Degisim varsa kopyala + daemon ac/yenile.
+if [ -f /usr/share/0xOS/touchegg.conf ] && [ -d /etc/touchegg ]; then
+  if ! cmp -s /usr/share/0xOS/touchegg.conf /etc/touchegg/touchegg.conf; then
+    if sudo -n cp /usr/share/0xOS/touchegg.conf /etc/touchegg/touchegg.conf 2>/dev/null; then
+      echo "[defaults] touchegg profili uygulandi" >> /tmp/0xos-defaults.log 2>&1 || true
+      sudo -n systemctl enable --now touchegg.service 2>/dev/null || true
+      sudo -n systemctl restart touchegg.service 2>/dev/null || true
+    else
+      echo "[defaults] touchegg profili kopyalanamadi (yetki?)" >> /tmp/0xos-defaults.log 2>&1 || true
+    fi
+  fi
+else
+  echo "[defaults] touchegg kaynagi/dizini yok, jest profili atlandi" >> /tmp/0xos-defaults.log 2>&1 || true
+fi
 # teshis: gerceklesen degerleri loga dok (uzaktan teshis icin)
 {
   echo "--- effective ---"
